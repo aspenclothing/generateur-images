@@ -796,7 +796,7 @@ function composerGabarit(a, v, suite, g) {
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   joindre(g.images.slice(0,1), "la photo de base à retoucher");
   const blocs = ["Retouche de l'image 1. Garder strictement identiques : la personne et son visage, sa pose, ses mains, le cadrage, ses proportions, la hauteur exacte du haut du pantalon sur le corps, la largeur et la longueur des jambes, le tombé et la direction de la lumière.",
-    "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, avec une ombre naturelle au sol.` : ""), ...marge($("format").value, $("recadrage").value)];
+    "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas. Refaire le ceinturage en entier d'après la construction demandée, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, avec une ombre naturelle au sol.` : ""), ...marge($("format").value, $("recadrage").value)];
   decrireArticle(a, joindre, blocs);
   joindre(M.fond, "le fond de studio. Reprendre sa couleur et sa clarté. Ignorer le vêtement, son ourlet et le cadrage");
   if (suite) roles.push(`Image ${images.length+1} : ce même pantalon, photographié le même jour. Même tissu, même couleur, mêmes détails, même haut, mêmes souliers. Ne copier ni sa pose ni son cadrage.`);
@@ -1186,7 +1186,7 @@ $("vueCorriger").onclick = async () => {
   const x = ouverte, demande = $("vueQuoi").value.trim(); if (!demande) return $("vueQuoi").focus();
   const cle = cleOuRien(); if (!cle) return;
   const j = await lireJob(x), n = galerie.filter(y => y.parent === x.id).length+1;
-  empiler([{...j, cle, brief:j.brief ?? j.texte, demande, auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
+  empiler([{...j, cle, brief:j.brief ?? j.texte, demande:[j.demande, demande].filter(Boolean).join("\nPuis : "), auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
     images:[await enDataUrl(x.blob), ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. La couleur, le motif et la matière du vêtement restent ceux de l'image 1, sauf demande contraire.\n\nÀ corriger, nettement et visiblement, et rien d'autre :\n"+demande+rolesDecales(j)+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
   $("vue").close(); filtrer(false); $("blocResultats").scrollTo({top:0,behavior:"smooth"});
 };
