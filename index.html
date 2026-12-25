@@ -48,6 +48,14 @@ button:disabled{opacity:.45;cursor:default}
 .res a{color:var(--vert);font-weight:600}
 .res textarea{min-height:64px;font-size:14px}
 .erreur{color:#a3261b}
+.onglets{display:flex;gap:4px;background:#e3e3e8;border-radius:13px;padding:4px;margin-bottom:14px}
+.onglets button{flex:1;background:none;border-radius:10px}
+.onglets button[aria-pressed=true]{background:#fff;color:var(--vert)}
+body[data-mode=serie] .edito,body[data-mode=edito] .serie{display:none}
+.coches{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.coche{display:flex;align-items:center;gap:8px;background:var(--fond);border-radius:10px;padding:9px 12px;font-weight:500;cursor:pointer}
+.coche input{width:18px;height:18px;margin:0;accent-color:var(--vert)}
+.res .puce{font-size:12px;padding:5px 9px;border-radius:9px;background:#fff;font-weight:500}
 </style>
 </head>
 <body>
@@ -67,15 +75,21 @@ button:disabled{opacity:.45;cursor:default}
 <p id="resTest" role="status" style="margin:10px 0 0"></p>
 </details>
 
+<div class="onglets" role="group" aria-label="Type de photos">
+<button id="modeSerie">Photos produits en série</button>
+<button id="modeEdito">Édito avec une DA</button>
+</div>
+
 <section>
-<h2>Marque et DA</h2>
-<p>Choisis la marque et la DA, puis remplis : une photo est préparée pour chaque scène.</p>
+<h2>Marque</h2>
+<p class="serie">Le mannequin, les règles et les vues viennent de la fiche de la marque.</p>
+<p class="edito">Choisis la marque et la DA, puis remplis : une photo est préparée pour chaque scène.</p>
 <div class="grille">
 <label>Marque <select id="marque"></select></label>
-<label>DA <select id="da"></select></label>
+<label class="edito">DA <select id="da"></select></label>
 </div>
 <div class="rang">
-<button id="remplir" class="principal">Remplir les photos</button>
+<button id="remplir" class="principal edito">Remplir les photos</button>
 <button id="nouvelleMarque">Nouvelle marque</button>
 <label class="fichier">Importer une fiche<input id="importer" type="file" accept=".json,application/json"></label>
 <button id="exporter">Sauvegarder la fiche</button>
@@ -83,16 +97,31 @@ button:disabled{opacity:.45;cursor:default}
 <p id="msgMarque" role="status" style="margin:10px 0 0"></p>
 </section>
 
+<section class="serie">
+<h2>1. Tes produits</h2>
+<p>Dépose toutes tes photos d'un coup : chaque photo crée un produit. Ajoute ensuite d'autres vues du même produit dans sa ligne, si tu en as.</p>
+<div id="lot"></div>
+<div id="produitsSerie"></div>
+<div class="rang"><button id="ajouterProduit" class="petit">Ajouter un produit vide</button><button id="viderSerie" class="petit">Tout retirer</button></div>
+</section>
+<section class="serie">
+<h2>2. Les vues à générer</h2>
+<p>Chaque vue cochée est générée pour chaque produit. Elles se modifient dans la fiche de la marque.</p>
+<div id="vues" class="coches"></div>
+<div class="grille"><label>Mannequin pour les vues portées <select id="mannequinSerie"></select></label></div>
+</section>
+
 <details class="bloc" id="fiche">
 <summary>Fiche de la marque</summary>
 <p style="margin-top:8px">Enregistrée au fur et à mesure dans ce navigateur, jamais en ligne. Sauvegarde-la en fichier de temps en temps : elle disparaît si tu vides les données de Chrome.</p>
 <label>Nom de la marque <input id="nom"></label>
 <label style="margin-top:12px">Règles à respecter sur toutes les photos <textarea id="regles"></textarea></label>
+<label style="margin-top:12px">Corrections rapides, une par ligne <textarea id="corrections"></textarea></label>
 <div id="listes"></div>
 <div class="rang"><button id="supprMarque" class="petit">Supprimer cette marque</button></div>
 </details>
 
-<details class="bloc" id="blocDa">
+<details class="bloc edito" id="blocDa">
 <summary>DA choisie</summary>
 <p style="margin-top:8px">L'ambiance est commune à toutes les photos : décor, lumière, couleurs, grain.</p>
 <label>Nom de la DA <input id="daNom"></label>
@@ -106,7 +135,7 @@ button:disabled{opacity:.45;cursor:default}
 <p id="msgDa" role="status" style="margin:10px 0 0"></p>
 </details>
 
-<section>
+<section class="edito">
 <h2>Photos à générer</h2>
 <div id="photos"></div>
 <button id="ajouter">Ajouter une photo</button>
@@ -151,6 +180,15 @@ const TYPES = {
   tissus:{titre:"Tissus", un:"Tissu", consigne:"le tissu. Copier la couleur, le motif et son échelle"}
 };
 
+const VUES = [
+  {id:"v-packshot", nom:"Packshot de face", porte:false, note:"Photo produit : le vêtement seul, sans mannequin, vu de face, entier et centré, en volume comme s'il était porté. Fond de studio gris très clair uni, lumière douce, ombre légère."},
+  {id:"v-porte", nom:"Porté de face", porte:true, note:"Photo de boutique en ligne : le vêtement porté, vu de face, entier. Pose simple et détendue, tenue sobre qui laisse voir tout le vêtement. Fond de studio gris très clair uni, lumière douce."},
+  {id:"v-detail", nom:"Gros plan", porte:true, note:"Gros plan sur le détail principal du vêtement porté : matière, coutures et finitions très nettes. Fond de studio gris très clair uni, lumière latérale douce."},
+  {id:"v-dos", nom:"Porté de dos", porte:true, note:"Le vêtement porté, vu de dos, entier. Reproduire le dos d'après les photos du produit. Fond de studio gris très clair uni, lumière douce."}
+];
+const CORRECTIONS = "Plus fidèle à la photo du produit\nCouleur plus proche de la référence\nPose plus naturelle\nLumière plus douce";
+const LISTES = {...TYPES, vues:{titre:"Vues pour les photos produits", un:"Vue"}};
+
 const $ = id => document.getElementById(id);
 const lire = k => { try { return localStorage.getItem("aspen_"+k); } catch { return null; } };
 const garder = (k,v) => { try { localStorage.setItem("aspen_"+k, v); } catch {} };
@@ -184,16 +222,25 @@ function sauver() {
 const ecrireOuDire = m => ecrire(m).catch(e => noter("msgMarque","La fiche n'a pas pu être enregistrée. Sauvegarde-la en fichier. Détail : "+e.message, true));
 addEventListener("pagehide", () => { if (attente) ecrire(attente.m).catch(() => {}); });
 
-const ficheVide = nom => ({id:nouvelId(), nom, regles:REGLES, mannequins:[], produits:[], tissus:[], das:[]});
+const ficheVide = nom => ({id:nouvelId(), nom, regles:REGLES, corrections:CORRECTIONS, vues:structuredClone(VUES).map(v => ({...v,images:[]})), mannequins:[], produits:[], tissus:[], das:[]});
+// Les fiches créées avant les photos en série reçoivent les vues et corrections de départ
+function completer(m) {
+  if (!Array.isArray(m.vues)) m.vues = VUES.map(v => ({...v,images:[]}));
+  if (typeof m.corrections !== "string") m.corrections = CORRECTIONS;
+  return m;
+}
 // Un fichier importé vient de l'extérieur : on ne garde que les champs attendus
 function nettoyer(f) {
   const t = v => typeof v === "string" ? v : "";
   const imgs = v => (Array.isArray(v) ? v : []).filter(i => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i));
   const liste = v => (Array.isArray(v) ? v : []).map(r => ({id:t(r.id)||nouvelId(), nom:t(r.nom), note:t(r.note), images:imgs(r.images)}));
   if (!f || !t(f.nom)) throw new Error("ce n'est pas une fiche de marque");
-  return {id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
+  const plus = {};
+  if (Array.isArray(f.vues)) plus.vues = liste(f.vues).map((v,i) => ({...v, porte:f.vues[i].porte === true}));
+  if (typeof f.corrections === "string") plus.corrections = f.corrections;
+  return completer({...plus, id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
     das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
-      scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))};
+      scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))});
 }
 
 // ---------- Images de référence ----------
@@ -247,25 +294,26 @@ function afficherMarques(choix) {
   if (!marques.length) $("marque").append(el("option",{value:"",textContent:"Aucune marque"}));
   M = marques.find(m => m.id === choix) ?? marques[0] ?? null;
   if (M) { $("marque").value = M.id; garder("marque", M.id); }
-  for (const id of ["exporter","nom","regles","supprMarque","daNouvelle"]) $(id).disabled = !M;
-  $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? "";
-  afficherListes(); afficherDas(); photos.length = 0; $("photos").replaceChildren(); ajouterPhoto();
+  for (const id of ["exporter","nom","regles","supprMarque","daNouvelle","corrections"]) $(id).disabled = !M;
+  $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? "";
+  afficherListes(); afficherDas(); photos.length = 0; $("photos").replaceChildren(); ajouterPhoto(); viderSerie(); majChoix();
 }
 function afficherListes() {
-  $("listes").replaceChildren(...(M ? Object.entries(TYPES) : []).map(([type,T]) => {
+  $("listes").replaceChildren(...(M ? Object.entries(LISTES) : []).map(([type,T]) => {
     const boite = el("div");
     const carte = r => {
       const nom = el("input",{value:r.nom,placeholder:"Nom"}), note = el("textarea",{value:r.note,placeholder:"Détails à respecter"});
       nom.setAttribute("aria-label",T.un+" : nom"); note.setAttribute("aria-label",T.un+" : détails");
       nom.oninput = () => { r.nom = nom.value; sauver(); majChoix(); };
       note.oninput = () => { r.note = note.value; sauver(); };
+      const porte = el("input",{type:"checkbox",checked:!!r.porte}); porte.onchange = () => { r.porte = porte.checked; sauver(); };
       const n = el("div",{className:"carte"}), suppr = deuxClics(el("button",{type:"button",className:"petit",textContent:"Supprimer"}), () => { M[type] = M[type].filter(x => x !== r); n.remove(); sauver(); majChoix(); });
-      n.append(el("div",{className:"tete"}, nom, suppr), note, zoneRefs("Photos : clique ou glisse-les ici", r.images, sauver).noeud);
+      n.append(el("div",{className:"tete"}, nom, suppr), note, ...(type === "vues" ? [el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, porte, "Porté par un mannequin")] : []), zoneRefs("Photos : clique ou glisse-les ici", r.images, sauver).noeud);
       return n;
     };
     boite.append(...M[type].map(carte));
     const plus = el("button",{type:"button",className:"petit",textContent:"Ajouter : "+T.un.toLowerCase()});
-    plus.onclick = () => { const r = {id:nouvelId(),nom:"",note:"",images:[]}; M[type].push(r); boite.append(carte(r)); sauver(); majChoix(); };
+    plus.onclick = () => { const r = {id:nouvelId(),nom:"",note:"",images:[],...(type === "vues" ? {porte:true} : {})}; M[type].push(r); boite.append(carte(r)); sauver(); majChoix(); };
     return el("div",{}, el("h3",{textContent:T.titre}), boite, plus);
   }));
 }
@@ -286,6 +334,7 @@ $("marque").onchange = () => { afficherMarques($("marque").value); noter("msgMar
 $("da").onchange = afficherDa;
 $("nom").oninput = () => { M.nom = $("nom").value; $("marque").selectedOptions[0].textContent = M.nom||"Sans nom"; sauver(); };
 $("regles").oninput = () => { M.regles = $("regles").value; sauver(); };
+$("corrections").oninput = () => { M.corrections = $("corrections").value; sauver(); };
 $("daNom").oninput = () => { const d = daCourante(); d.nom = $("daNom").value; $("da").selectedOptions[0].textContent = d.nom||"Sans nom"; sauver(); };
 $("daAmbiance").oninput = () => { daCourante().ambiance = $("daAmbiance").value; sauver(); };
 $("nouvelleMarque").onclick = () => {
@@ -325,7 +374,76 @@ function remplirChoix(select, type, valeur) {
   select.replaceChildren(el("option",{value:"",textContent:"Aucun"}), ...(M?.[type] ?? []).map(r => el("option",{value:r.id,textContent:r.nom||"Sans nom"})));
   select.value = valeur; if (select.selectedIndex < 0) select.value = "";
 }
-const majChoix = () => photos.forEach(p => Object.keys(TYPES).forEach(t => remplirChoix(p[t], t, p[t].value)));
+function majChoix() {
+  photos.forEach(p => Object.keys(TYPES).forEach(t => remplirChoix(p[t], t, p[t].value)));
+  lignes.forEach(l => remplirChoix(l.modele, "produits", l.modele.value));
+  const m = $("mannequinSerie"); remplirChoix(m, "mannequins", m.value || M?.mannequins[0]?.id || "");
+  afficherVues();
+}
+
+// ---------- Photos produits en série ----------
+const lignes = [], cochees = new Set(["v-packshot","v-porte"]);
+let mode = "serie";
+function choisirMode(m) {
+  mode = m; document.body.dataset.mode = m; garder("mode", m);
+  $("modeSerie").setAttribute("aria-pressed", m === "serie"); $("modeEdito").setAttribute("aria-pressed", m === "edito"); maj();
+}
+$("modeSerie").onclick = () => choisirMode("serie");
+$("modeEdito").onclick = () => choisirMode("edito");
+function afficherVues() {
+  $("vues").replaceChildren(...(M?.vues ?? []).map(v => {
+    const c = el("input",{type:"checkbox",checked:cochees.has(v.id)});
+    c.onchange = () => { c.checked ? cochees.add(v.id) : cochees.delete(v.id); maj(); };
+    return el("label",{className:"coche"}, c, v.nom||"Sans nom");
+  }));
+  maj();
+}
+function ajouterLigne(nom = "", images = []) {
+  const l = {nom:el("input",{value:nom,placeholder:"Nom du produit"}), modele:el("select"), detail:el("input",{placeholder:"Ex. : flanelle marine, ourlet simple"})};
+  l.nom.setAttribute("aria-label","Nom du produit"); remplirChoix(l.modele, "produits", "");
+  const zone = zoneRefs("Autres photos de ce produit : dos, détail, matière", images, maj); l.refs = zone.refs;
+  const suppr = el("button",{type:"button",className:"petit",textContent:"Retirer"});
+  l.noeud = el("div",{className:"carte"}, el("div",{className:"tete"}, l.nom, suppr),
+    el("div",{className:"grille"}, el("label",{},"Modèle de la fiche ",l.modele), el("label",{},"Précisions (facultatif) ",l.detail)), zone.noeud);
+  suppr.onclick = () => { lignes.splice(lignes.indexOf(l),1); l.noeud.remove(); maj(); };
+  lignes.push(l); $("produitsSerie").append(l.noeud); maj();
+}
+function viderSerie() { lignes.length = 0; $("produitsSerie").replaceChildren(); maj(); }
+$("ajouterProduit").onclick = () => ajouterLigne();
+deuxClics($("viderSerie"), viderSerie);
+// Chaque photo déposée ici devient un produit, nommé d'après le fichier
+{
+  const msg = el("div",{className:"erreur"}), input = el("input",{type:"file",accept:"image/*",multiple:true});
+  const zone = el("label",{className:"depot",style:"padding:26px 12px"}, "Dépose ici les photos de tes produits, une par produit", input);
+  const recevoir = async fichiers => {
+    msg.textContent = "";
+    for (const f of fichiers) {
+      try { ajouterLigne(f.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim(), [await preparer(f)]); }
+      catch { msg.textContent = `« ${f.name} » n'est pas lisible ici. Utilise un JPG, PNG ou WebP.`; }
+    }
+  };
+  input.onchange = async () => { await recevoir([...input.files]); input.value = ""; };
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add("survol"); };
+  zone.ondragleave = () => zone.classList.remove("survol");
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove("survol"); recevoir([...e.dataTransfer.files]); };
+  $("lot").append(zone, msg);
+}
+const pretes = () => lignes.filter(l => l.refs.length);
+const vuesChoisies = () => (M?.vues ?? []).filter(v => cochees.has(v.id));
+function composerSerie(l, v) {
+  const images = [], roles = [], blocs = [v.note];
+  const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
+  joindre(l.refs, "le produit exact à photographier. Reproduire sa couleur, sa matière, son motif, sa coupe et tous ses détails. Ignorer le fond, la personne et la pose");
+  blocs.push(`Produit : ${l.nom.value.trim()||"voir photos"}. ${l.detail.value.trim()}`.trim());
+  const modele = M.produits.find(x => x.id === l.modele.value);
+  if (modele) { blocs.push(`Construction : ${modele.nom}. ${modele.note}`); joindre(modele.images, "la construction du modèle (ceinturage, plis, finitions). Ne pas copier sa couleur ni sa matière"); }
+  const qui = v.porte && M.mannequins.find(x => x.id === $("mannequinSerie").value);
+  if (qui) { blocs.push(`Mannequin : ${qui.nom}. ${qui.note}`); joindre(qui.images, TYPES.mannequins.consigne); }
+  joindre(v.images, "exemple de cadrage, de fond et de lumière seulement. Ne pas copier le vêtement");
+  if (M.regles) blocs.push("Règles :\n"+M.regles);
+  blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
+  return {texte:blocs.join("\n\n"), images};
+}
 function ajouterPhoto(s = {}) {
   const p = {titre:el("label"), texte:el("textarea",{value:s.texte??"",placeholder:"Ce qui se passe sur la photo : pose, tenue, cadrage"}), couleur:el("input",{value:s.couleur??"",placeholder:"Ex. : flanelle crème"})};
   const grille = el("div",{className:"grille"});
@@ -454,9 +572,9 @@ const file = []; let actifs = 0, arret = null, stats = {total:0,finies:0,ok:0};
 const prix = (modele,taille) => MODELES[modele].prix[taille];
 function maj() {
   photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
-  const n = remplies().length * +$("versions").value;
+  const n = (mode === "serie" ? pretes().length * vuesChoisies().length : remplies().length) * +$("versions").value;
   $("lancer").disabled = !n;
-  if (!arret) $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${dollars(n*prix($("modele").value,$("taille").value))}` : "Décris au moins une photo";
+  if (!arret) $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${dollars(n*prix($("modele").value,$("taille").value))}` : mode === "edito" ? "Décris au moins une photo" : pretes().length ? "Coche au moins une vue" : "Dépose au moins une photo de produit";
 }
 const refuser = t => { $("total").textContent = t; };
 function cleOuRien() {
@@ -491,6 +609,10 @@ function montrer(j, img) {
   const lien = el("a",{href:url,download:j.nom+(mime.includes("jpeg")?".jpg":mime.includes("webp")?".webp":".png"),textContent:"Télécharger à nouveau"});
   const quoi = el("textarea",{placeholder:"Ex. : jambe plus large, enlève le revers"}); quoi.setAttribute("aria-label","Correction pour "+j.titre);
   const bouton = el("button",{type:"button",className:"petit",textContent:`Corriger (environ ${dollars(prix(j.modele,j.taille))})`});
+  const puces = (M?.corrections ?? "").split("\n").map(t => t.trim()).filter(Boolean).map(t => {
+    const b = el("button",{type:"button",className:"puce",textContent:t});
+    b.onclick = () => { quoi.value = quoi.value.trim() ? quoi.value.trim()+". "+t : t; }; return b;
+  });
   let n = 0;
   bouton.onclick = () => {
     const demande = quoi.value.trim(); if (!demande) return quoi.focus();
@@ -499,19 +621,37 @@ function montrer(j, img) {
     empiler([{...j, cle, apres:j.carte, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
       images:[source, ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. Les images suivantes sont les références d'origine, à respecter.\n\nÀ corriger, et rien d'autre :\n"+demande+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
   };
-  j.carte.replaceChildren(el("img",{src:url,alt:j.titre}), j.titre, el("br"), lien, quoi, el("div",{className:"rang"}, bouton));
+  j.carte.replaceChildren(el("img",{src:url,alt:j.titre}), j.titre, el("br"), lien, el("div",{className:"rang",style:"gap:5px;margin-top:8px"}, ...puces), quoi, el("div",{className:"rang"}, bouton));
   lien.click();
 }
+let confirme = 0;
 $("lancer").onclick = () => {
   const cle = cleOuRien(); if (!cle) return;
   const d = new Date(), h = v => String(v).padStart(2,"0");
   const lot = [slug(M?.nom), slug(daCourante()?.nom), `${d.getFullYear()}-${h(d.getMonth()+1)}-${h(d.getDate())}_${h(d.getHours())}h${h(d.getMinutes())}m${h(d.getSeconds())}`].filter(Boolean).join("_");
-  const jobs = [];
-  for (const p of remplies()) {
+  const jobs = [], reglages = {cle, regles:M?.regles ?? "", modele:$("modele").value, format:$("format").value, taille:$("taille").value};
+  if (mode === "serie") {
+    const date = lot.split("_").slice(-2).join("_"), noms = new Map();
+    for (const l of pretes()) {
+      let nom = l.nom.value.trim() || "Produit"; const deja = noms.get(slug(nom)) ?? 0; noms.set(slug(nom), deja+1); if (deja) nom += " "+(deja+1);
+      for (const v of vuesChoisies()) {
+        const c = composerSerie(l, v);
+        if (c.images.length > MAX_REFS) return refuser(`${nom} : ${c.images.length} références, le maximum est ${MAX_REFS}.`);
+        for (let n = 1; n <= +$("versions").value; n++)
+          jobs.push({...reglages, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images});
+      }
+    }
+    const cout = jobs.length*prix(reglages.modele,reglages.taille);
+    if (jobs.length > 12 && confirme !== jobs.length) {
+      confirme = jobs.length; setTimeout(() => { confirme = 0; }, 8000);
+      return refuser(`${jobs.length} images, environ ${dollars(cout)}. Clique encore sur Générer pour confirmer.`);
+    }
+    confirme = 0;
+  } else for (const p of remplies()) {
     const num = photos.indexOf(p)+1, c = composer(p);
     if (c.images.length > MAX_REFS) return refuser(`Photo ${num} : ${c.images.length} références, le maximum est ${MAX_REFS}.`);
     for (let v = 1; v <= +$("versions").value; v++)
-      jobs.push({cle, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`, texte:c.texte, images:c.images, refs:c.images, regles:M?.regles ?? "", modele:$("modele").value, format:$("format").value, taille:$("taille").value});
+      jobs.push({...reglages, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`, texte:c.texte, images:c.images, refs:c.images});
   }
   empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth"});
 };
@@ -531,10 +671,10 @@ $("cle").value = lire("cle") ?? ""; $("blocCle").open = !$("cle").value;
 $("cle").oninput = () => garder("cle", $("cle").value.trim());
 (async () => {
   try {
-    base = await ouvrirBase(); marques = await requete("readonly", s => s.getAll());
+    base = await ouvrirBase(); marques = (await requete("readonly", s => s.getAll())).map(completer);
     navigator.storage?.persist?.();
   } catch (e) { noter("msgMarque","Ce navigateur ne permet pas d'enregistrer les fiches. Sauvegarde-les en fichier. Détail : "+e.message, true); }
-  afficherMarques(lire("marque"));
+  afficherMarques(lire("marque")); choisirMode(lire("mode") === "edito" ? "edito" : "serie");
 })();
 </script>
 </body>
