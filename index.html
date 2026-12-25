@@ -363,7 +363,7 @@ const RECETTES = [
   {id:"r-edito", nom:"Édito", mode:"edito", vues:[], recadrage:""}
 ];
 const recetteVide = {id:"",nom:"",mode:"serie",vues:[],mannequin:"",tenue:"",da:"",format:"2:3",taille:"2K",versions:"1",modele:"",recadrage:""};
-const LISTES = {...TYPES, gabarits:{titre:"Gabarits de pose", un:"Gabarit", aide:"Une photo déjà réussie, avec la bonne taille et la bonne jambe. L'IA garde la personne et la pose, et ne change que le pantalon et la tenue. Mets-en plusieurs : la pose change à chaque produit."}, vues:{titre:"Vues pour les photos produits", un:"Vue"}};
+const LISTES = {...TYPES, gabarits:{titre:"Gabarits de pose", un:"Gabarit", aide:"Une photo déjà réussie, avec la bonne taille et la bonne jambe. L'IA garde la pose et ne change que le pantalon et la tenue. Chaque pose sert à tous les mannequins : si tu en choisis un autre, la personne change aussi. Mets-en plusieurs : la pose change à chaque produit."}, vues:{titre:"Vues pour les photos produits", un:"Vue"}};
 
 const $ = id => document.getElementById(id);
 const lire = k => { try { return localStorage.getItem("aspen_"+k); } catch { return null; } };
@@ -503,7 +503,7 @@ function afficherListes() {
       nom.oninput = () => { r.nom = nom.value; sauver(); majChoix(); };
       note.oninput = () => { r.note = note.value; sauver(); };
       const choix = (cle, titre, options) => { const x = el("select"); x.append(...options.map(o => el("option",{value:o.id,textContent:o.nom||"Sans nom"}))); x.value = r[cle]; if (x.selectedIndex < 0) x.selectedIndex = 0; x.onchange = () => { r[cle] = x.value; sauver(); maj(); }; return el("label",{}, titre+" ", x); };
-      const reglages = type === "gabarits" ? [el("div",{className:"grille"}, choix("vue","Vue",M.vues.filter(v => v.porte)), choix("mannequin","Mannequin",M.mannequins))] : [];
+      const reglages = type === "gabarits" ? [el("div",{className:"grille"}, choix("vue","Vue",M.vues.filter(v => v.porte)), choix("mannequin","Mannequin sur la photo",M.mannequins))] : [];
       const porte = el("input",{type:"checkbox",checked:!!r.porte}); porte.onchange = () => { r.porte = porte.checked; sauver(); };
       const mini = el("img",{alt:""}), titre = el("span"), majTete = () => { titre.textContent = r.nom||"Sans nom"; mini.hidden = !r.images.length; if (r.images.length) mini.src = r.images[0]; };
       nom.addEventListener("input", majTete); majTete();
@@ -807,7 +807,9 @@ function lumiereSuivante() {
   const cle = "lumiere_"+M.id, n = +lire(cle) || 0; garder(cle, n+1);
   return [`Soleil dans le studio, propre à cette photo : ${l[n % l.length]} Il remplace toute tache ou bande de soleil visible sur les images jointes, qui ne doit pas être recopiée. Le mur, le sol et la lumière générale restent les mêmes, et le soleil ne passe pas sur le pantalon.`];
 }
-const gabaritsDe = v => $("gabaritsOui").checked && v.porte ? M.gabarits.filter(g => g.images.length && g.vue === v.id && (!g.mannequin || g.mannequin === $("mannequinSerie").value)) : [];
+const gabaritsDe = v => $("gabaritsOui").checked && v.porte ? M.gabarits.filter(g => g.images.length && g.vue === v.id) : [];
+// Une pose sert à tous les mannequins : si la photo de base montre quelqu'un d'autre, on change aussi la personne
+const autrePersonne = g => { const id = $("mannequinSerie").value; return g.mannequin && id && g.mannequin !== id ? M.mannequins.find(m => m.id === id) ?? null : null; };
 // À chaque photo le gabarit suivant, et on reprend où on en était au lancement d'après
 function gabaritSuivant(v) {
   const l = gabaritsDe(v); if (!l.length) return null;
@@ -817,12 +819,17 @@ function composerGabarit(a, v, suite, g) {
   const images = [], roles = [], tenue = a.tenue ?? "";
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   joindre(g.images.slice(0,1), "la photo de base à retoucher");
-  const blocs = ["Retouche de l'image 1. Garder strictement identiques : la personne et son visage, sa pose, ses mains, le cadrage, ses proportions, la hauteur exacte du haut du pantalon sur le corps, la largeur et la longueur des jambes, le tombé et la direction de la lumière. Le cadrage final est exactement celui de l'image 1 : ce qui n'y est pas visible ne doit pas apparaître.", `Vue demandée : ${v.note}`,
+  const qui = autrePersonne(g);
+  const blocs = [`Retouche de l'image 1. Garder strictement identiques : ${qui ? "la pose exacte, la position de chaque bras, de chaque main et de chaque jambe, l'orientation de la tête et le regard, les accessoires et meubles de la scène, le cadrage, la taille du corps dans l'image," : "la personne et son visage, sa pose, ses mains, le cadrage, ses proportions,"} la hauteur exacte du haut du pantalon sur le corps, la largeur et la longueur des jambes, le tombé et la direction de la lumière. Le cadrage final est exactement celui de l'image 1 : ce qui n'y est pas visible ne doit pas apparaître.`, `Vue demandée : ${v.note}`,
     "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas. Refaire le ceinturage en entier d'après la construction demandée, avec chacun de ses éléments (patte, boutons, passants, boucles) à sa place et visible sous cet angle, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, mur et sol, avec une ombre naturelle sous les pieds.` : ""), ...marge($("format").value, $("recadrage").value)];
+  if (qui) {
+    blocs.push(`Changer aussi la personne, en entier : visage, cheveux, peau, mains, carrure et morphologie. À sa place, dans la même pose : ${qui.nom}. ${qui.note} Il ne doit rien rester de la personne de l'image 1. Le corps est naturel et bien proportionné, et le haut du pantalon reste à la même hauteur dans l'image.`);
+    joindre(qui.images, TYPES.mannequins.consigne);
+  }
   blocs.push(...lumiereSuivante());
   decrireArticle(a, joindre, blocs);
   joindre(M.fond, "le studio. Reprendre exactement son mur, son sol, leur couleur, et leur clarté. Ignorer toute personne, tout vêtement et le cadrage");
-  if (suite) roles.push(`Image ${images.length+1} : ce même pantalon, photographié le même jour. Même tissu, même couleur, mêmes détails, même haut, mêmes souliers. Elle ne sert qu'à ça : ne reprendre ni son cadrage, ni sa distance, ni sa pose, ni son soleil. Le cadrage reste celui de l'image 1.`);
+  if (suite) roles.push(`Image ${images.length+1} : ce même pantalon, photographié le même jour. Même tissu, même couleur, mêmes détails, même haut, mêmes souliers${qui ? ", et la même personne : reprendre exactement son visage, ses cheveux et sa peau" : ""}. Elle ne sert qu'à ça : ne reprendre ni son cadrage, ni sa distance, ni sa pose, ni son soleil. Le cadrage reste celui de l'image 1.`);
   if (M.regles) blocs.push("Règles :\n"+M.regles);
   blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
   return {texte:blocs.join("\n\n"), images};
@@ -1238,8 +1245,8 @@ function maj() {
   photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
   const a = mode === "marque" ? 0 : articles().length, v = mode === "serie" ? vuesChoisies().length : mode === "edito" ? remplies().length : 0;
   const n = v * (mode === "edito" ? Math.max(1,a) : a) * +$("versions").value, cout = n*prixPhoto($("modele").value,$("taille").value);
-  const nbG = M ? M.gabarits.filter(g => g.images.length && (!g.mannequin || g.mannequin === $("mannequinSerie").value)).length : 0;
-  $("ligneGabarits").hidden = !M?.gabarits.length; $("nbGabarits").textContent = `(${nbG} pose${nbG>1?"s":""} pour ce mannequin)`;
+  const nbG = M ? M.gabarits.filter(g => g.images.length).length : 0;
+  $("ligneGabarits").hidden = !M?.gabarits.length; $("nbGabarits").textContent = `(${nbG} pose${nbG>1?"s":""} pour tous les mannequins)`;
   noter("prixControle", `(environ ${dollars(prixControle())} par photo)`);
   $("lancer").disabled = !n; $("validerEdito").disabled = !$("chaine").checked;
   $("resumeReglages").textContent = [MODELES[$("modele").value]?.nom, $("format").value, $("taille").value, $("versions").value+" version"+($("versions").value > 1 ? "s" : ""), `plafond ${dollars(plafond())}`].join(", ");
