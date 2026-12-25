@@ -65,6 +65,7 @@ body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([
 .carte{border-top:1px solid var(--trait);padding:14px 0}
 .carte:first-child{border-top:0;padding-top:6px}
 .tete{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+#inspis .vignettes{counter-reset:n}#inspis .vignettes>*{counter-increment:n;position:relative}#inspis .vignettes>*::after{content:counter(n);position:absolute;left:4px;bottom:4px;background:#1f2023cc;color:#fff;font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px;pointer-events:none}
 .item{border:1px solid var(--trait);border-radius:12px;margin-bottom:8px}
 .item>summary{padding:8px 12px;font-weight:600;font-size:14px;min-height:50px}
 .item>summary img{width:34px;height:34px;object-fit:cover;border-radius:7px}
@@ -208,9 +209,10 @@ html,body{height:auto}
 </section>
 <details class="bloc edito" id="blocAnalyse">
 <summary>Créer une DA à partir d'images</summary>
-<p>Dépose ou colle (Ctrl+V) 5 à 15 images que tu aimes. L'IA en tire la caméra, la lumière, les couleurs, le grain, les cadrages et les poses. Seule cette analyse sert ensuite à générer : les images ne sont ni recopiées ni gardées.</p>
+<p>Dépose ou colle (Ctrl+V) 5 à 15 images que tu aimes. Dis ensuite ce que tu veux en faire : ton intention décide, les images la nourrissent. L'IA en tire une DA originale et 3 scènes.</p>
 <div id="inspis"></div>
-<label class="champ">Ton intention (facultatif) <textarea id="intention" style="min-height:60px" placeholder="Ex. : collection d'hiver, ambiance calme, à la maison"></textarea></label>
+<label class="champ">Ton intention <textarea id="intention" style="min-height:110px" placeholder="Ex. : une DA d'hiver en studio, sobre et chaude. Prends la lumière de l'image 2 et les couleurs de l'image 5. Le pantalon doit être la star. Pas de décor."></textarea></label>
+<label class="coche"><input type="checkbox" id="garderInspis"><span>Garder aussi ces images dans la DA, comme référence d'ambiance (3 au maximum)</span></label>
 <div class="rang"><button id="analyser" class="principal">Analyser les images</button></div>
 <p id="msgAnalyse" role="status" style="margin:10px 0 0"></p>
 <div id="styles"></div>
@@ -1081,7 +1083,7 @@ async function appeler(j, cle, signal) {
 
 // ---------- Créer une DA à partir d'images ----------
 const MODELE_ANALYSE = "gemini-3.8-flash", MAX_INSPIS = 15;
-const CHAMPS = {camera:"Caméra et optique",lumiere:"Lumière",couleurs:"Couleurs et étalonnage",grain:"Grain et rendu",cadrages:"Cadrages",poses:"Poses et attitude",decors:"Décors",stylisme:"Stylisme",eviter:"À éviter"};
+const CHAMPS = {idee:"Idée directrice",camera:"Caméra et optique",lumiere:"Lumière",couleurs:"Couleurs et étalonnage",grain:"Grain et rendu",cadrages:"Cadrages",poses:"Poses et attitude",decors:"Décors",stylisme:"Stylisme",eviter:"À éviter"};
 const inspis = zoneRefs("Images d'inspiration : clique, glisse-les ou colle-les ici", [], majAnalyse, 1024);
 $("inspis").append(inspis.noeud);
 function majAnalyse() {
@@ -1096,10 +1098,19 @@ document.addEventListener("paste", e => {
 });
 function consigneAnalyse(n) {
   const liste = t => M[t].map((x,i) => `${i+1}. ${x.nom} : ${x.note}`).join("\n") || "aucun";
+  const but = $("intention").value.trim();
   return `Tu es directeur artistique et photographe de mode. Voici ${n} images d'inspiration, numérotées dans l'ordre de 1 à ${n}. Analyse leur langage visuel pour en faire une direction artistique réutilisable avec d'autres vêtements et d'autres mannequins.
 
+${but ? `INTENTION DE LA MARQUE, elle décide de tout :
+"""
+${but}
+"""
+- Les images servent cette intention. Garde ce qui la sert, écarte le reste, et dis dans "remarque" ce que tu as gardé et écarté.
+- Si elle cite une image par son numéro, prends exactement dans cette image ce qu'elle demande.
+- Donne un seul style, sauf si elle en demande plusieurs. Choisis un parti pris fort et original qui relie les images, jamais une moyenne ni une imitation de l'une d'elles.
+` : ""}
 Méthode :
-- Si les images forment un seul style, donne un seul style. Si elles sont trop différentes, sépare-les en 2 ou 3 styles cohérents. Ne fais jamais une moyenne.
+${but ? "" : "- Si les images forment un seul style, donne un seul style. Si elles sont trop différentes, sépare-les en 2 ou 3 styles cohérents. Ne fais jamais une moyenne.\n"}- "idee" tient en deux phrases : le parti pris qui rend cette direction artistique reconnaissable entre mille.
 - Sois précis et concret, comme pour un brief de tournage : focale estimée, hauteur de l'appareil, distance, profondeur de champ, direction et dureté de la lumière, contraste, noirs, dominante, 4 à 6 couleurs nommées, type de film ou de capteur, taille du grain, défauts d'impression. Ce que tu devines, écris « environ » ou « probablement ».
 - Dans "couleurs", commence toujours par « Noir et blanc », « Monochrome teinté » ou « Couleur », puis donne les tons, l'état des noirs (denses ou délavés) et des blancs (retenus ou brûlés).
 - Dans "poses", indique la place des mains, le regard et l'expression, sourire ou non.
@@ -1116,9 +1127,10 @@ Mannequins disponibles :
 ${liste("mannequins")}
 Vêtements disponibles :
 ${liste("produits")}
-${$("intention").value.trim() ? "\nIntention de la marque : "+$("intention").value.trim()+"\n" : ""}
+${M.das.length ? `Directions artistiques qui existent déjà, à ne pas refaire :\n${M.das.map(d => `- ${d.nom} : ${d.ambiance.replace(/\s+/g," ").slice(0,220)}`).join("\n")}` : ""}
+
 Réponds en français, uniquement avec ce JSON :
-{"styles":[{"nom":"nom court et évocateur","images":[numéros],"camera":"","lumiere":"","couleurs":"","grain":"","cadrages":"","poses":"","decors":"","stylisme":"","eviter":"","scenes":[{"texte":"","couleur":"couleur et matière du vêtement","mannequin":numéro,"vetement":numéro}]}],"remarque":"une phrase utile sur la cohérence des images"}`;
+{"styles":[{"nom":"nom court et évocateur","images":[numéros, les plus utiles d'abord],"idee":"","camera":"","lumiere":"","couleurs":"","grain":"","cadrages":"","poses":"","decors":"","stylisme":"","eviter":"","scenes":[{"texte":"","couleur":"couleur et matière du vêtement","mannequin":numéro,"vetement":numéro}]}],"remarque":"une phrase utile sur la cohérence des images"}`;
 }
 async function demanderTexte(cle, texte, images, rapide) {
   const corps = court => JSON.stringify({contents:[{role:"user",parts:[{text:texte}, ...images.map(u => ({inline_data:{mime_type:u.slice(5,u.indexOf(";")),data:u.slice(u.indexOf(",")+1)}}))]}], generationConfig:{responseMimeType:"application/json",...(court ? {thinkingConfig:{thinkingLevel:"low"}} : {})}});
@@ -1150,7 +1162,7 @@ function lireStyles(t, n) {
 }
 $("analyser").onclick = async () => {
   const cle = cleOuRien(); if (!cle) return;
-  const marque = M, images = [...inspis.refs];
+  const marque = M, images = [...inspis.refs], but = $("intention").value.trim();
   $("analyser").disabled = true; $("styles").replaceChildren(); noter("msgAnalyse","Analyse en cours, compte une à deux minutes…");
   try {
     const {styles, remarque} = lireStyles(await demanderTexte(cle, consigneAnalyse(images.length), images), images.length);
@@ -1159,7 +1171,7 @@ $("analyser").onclick = async () => {
     $("styles").replaceChildren(...styles.map(x => {
       const b = el("button",{type:"button",className:"principal",textContent:"Créer cette DA"});
       b.onclick = () => {
-        const d = {id:nouvelId(), nom:x.nom, images:[], scenes:x.scenes, ambiance:Object.entries(CHAMPS).filter(([k]) => x.champs[k]).map(([k,t]) => `${t} : ${x.champs[k]}`).join("\n")};
+        const d = {id:nouvelId(), nom:x.nom, images:$("garderInspis").checked ? x.images.slice(0,3).map(i => images[i-1]) : [], scenes:x.scenes, ambiance:(but ? "Intention : "+but+"\n" : "")+Object.entries(CHAMPS).filter(([k]) => x.champs[k]).map(([k,t]) => `${t} : ${x.champs[k]}`).join("\n")};
         marque.das.push(d); afficherDas(d.id); sauver(); b.disabled = true; b.textContent = "DA créée";
         $("blocDa").open = true; remplir(); $("blocDa").scrollIntoView({behavior:"smooth"});
         noter("msgDa", `DA créée avec ${d.scenes.length} scènes, déjà remplies plus bas. Relis l'ambiance et corrige-la avant de générer.`);
