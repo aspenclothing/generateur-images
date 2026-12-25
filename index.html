@@ -198,6 +198,7 @@ html,body{height:auto}
 <h3 style="margin:14px 0 0">Tissu</h3>
 <div id="tuilesTissus" class="tuiles"></div>
 <label class="champ">Autres tissus, séparés par des virgules <input id="tissusMots" placeholder="Ex. : flanelle marine, laine froide grise"></label>
+<div class="grille"><label>Pinces <select id="pinces"></select></label><label>Bas <select id="bas"></select></label></div>
 <details class="sousbloc" id="blocLot">
 <summary>Partir de photos de produits</summary>
 <p style="margin-top:8px">Dépose toutes tes photos d'un coup : chaque photo crée un produit.</p>
@@ -399,9 +400,26 @@ const RECETTES = [
   {id:"r-story", nom:"Story", mode:"serie", vues:["v-porte"], recadrage:"9:16"},
   {id:"r-edito", nom:"Édito", mode:"edito", vues:[], recadrage:""}
 ];
-const recetteVide = {id:"",nom:"",mode:"serie",vues:[],mannequin:"",tenue:"",da:"",format:"2:3",taille:"2K",versions:"1",modele:"",recadrage:""};
+const recetteVide = {id:"",nom:"",mode:"serie",vues:[],mannequin:"",tenue:"",da:"",format:"2:3",taille:"2K",versions:"1",modele:"",recadrage:"",pinces:"",bas:""};
 const MAINS = [{id:"hors",nom:"Mains hors des poches"},{id:"une",nom:"Une main dans la poche"},{id:"deux",nom:"Deux mains dans les poches"}];
 const LISTES = {...TYPES, gabarits:{titre:"Gabarits de pose", un:"Gabarit", aide:"Une photo déjà réussie, avec la bonne taille et la bonne jambe. L'IA garde la pose et ne change que le pantalon et la tenue. Chaque pose sert à tous les mannequins : si tu en choisis un autre, la personne change aussi. Mets-en plusieurs : la pose change à chaque produit."}, vues:{titre:"Vues pour les photos produits", un:"Vue"}};
+
+// Pinces et bas : le sens est décrit par ce qu'on voit (bord du pli, ombre), l'IA confond sinon intérieur et extérieur
+const EXT = "tournées vers l'EXTÉRIEUR. Sur chaque jambe, le tissu du côté de la braguette passe par-dessus : le bord plié regarde la poche et la hanche, et l'ombre du pli tombe du côté de la poche. Sur une vue de face, les plis de gauche pointent vers la gauche de l'image et ceux de droite vers la droite. Aucun pli ne regarde la braguette";
+const INT = "tournées vers l'INTÉRIEUR. Sur chaque jambe, le tissu du côté de la poche passe par-dessus : le bord plié regarde la braguette, et l'ombre du pli tombe du côté de la braguette. Sur une vue de face, les plis de gauche pointent vers la droite de l'image et ceux de droite vers la gauche. Aucun pli ne regarde la poche";
+const DEUX = "DEUX sur chaque jambe, quatre en tout : une profonde qui se prolonge dans le pli de la jambe, puis une plus courte entre elle et la poche", UNE = "UNE SEULE sur chaque jambe, deux en tout, profonde, qui se prolonge dans le pli de la jambe. Pas de deuxième pince";
+const FINITIONS = {
+  pinces:{nom:"Pinces", choix:[
+    {id:"2ext", nom:"2 pinces vers l'extérieur", texte:`${DEUX}. Toutes ${EXT}.`},
+    {id:"1ext", nom:"1 pince vers l'extérieur", texte:`${UNE}. Toutes ${EXT}.`},
+    {id:"2int", nom:"2 pinces vers l'intérieur", texte:`${DEUX}. Toutes ${INT}.`},
+    {id:"1int", nom:"1 pince vers l'intérieur", texte:`${UNE}. Toutes ${INT}.`},
+    {id:"sans", nom:"Sans pince", texte:"AUCUNE. Le devant est lisse sous la ceinture, sans aucun pli."}]},
+  bas:{nom:"Bas", choix:[
+    {id:"simple", nom:"Bas simple", texte:"bas simple. Bord net, sans revers et sans aucune couture visible."},
+    {id:"revers", nom:"Bas revers", texte:"bas à revers. Le tissu est retourné vers l'extérieur en une bande nette et régulière de 4,5 cm, bien visible, tout autour de chaque jambe."},
+    {id:"pique", nom:"Bas piqué", texte:"bas piqué, sans revers. Une seule ligne de piqûre à la machine, fine et ton sur ton, bien visible, fait le tour de chaque jambe à 3 cm du bord, parallèle à lui."}]}
+};
 
 const $ = id => document.getElementById(id);
 const lire = k => { try { return localStorage.getItem("aspen_"+k); } catch { return null; } };
@@ -531,7 +549,7 @@ function nettoyer(f) {
   if (typeof f.corrections === "string") plus.corrections = f.corrections;
   if (Array.isArray(f.recettes)) plus.recettes = f.recettes.map(x => ({...Object.fromEntries(Object.keys(recetteVide).map(k => [k, t(x?.[k])])), id:t(x?.id)||nouvelId(), mode:x?.mode === "edito" ? "edito" : "serie", vues:(Array.isArray(x?.vues) ? x.vues : []).map(t)}));
   if (f.packshotFin === true) plus.packshotFin = true;
-  return completer({...plus, tenue:t(f.tenue), lumieres:t(f.lumieres), fond:imgs(f.fond), silhouette:imgs(f.silhouette), gabarits:liste(f.gabarits).map((g,i) => ({...g, vue:t(f.gabarits[i]?.vue), mannequin:t(f.gabarits[i]?.mannequin), reserve:f.gabarits[i]?.reserve === true, mains:MAINS.some(m => m.id === f.gabarits[i]?.mains) ? f.gabarits[i].mains : "hors"})), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
+  return completer({...plus, tenue:t(f.tenue), lumieres:t(f.lumieres), fond:imgs(f.fond), silhouette:imgs(f.silhouette), gabarits:liste(f.gabarits).map((g,i) => ({...g, vue:t(f.gabarits[i]?.vue), mannequin:t(f.gabarits[i]?.mannequin), reserve:f.gabarits[i]?.reserve === true, mains:MAINS.some(m => m.id === f.gabarits[i]?.mains) ? f.gabarits[i].mains : "hors"})), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits).map((p,i) => ({...p, ...Object.fromEntries(Object.entries(FINITIONS).map(([k,F]) => [k, F.choix.some(c => c.id === f.produits[i]?.[k]) ? f.produits[i][k] : ""]))})), tissus:liste(f.tissus),
     das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
       scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))});
 }
@@ -616,11 +634,12 @@ function afficherListes() {
       const choix = (cle, titre, options) => { const x = el("select"); x.append(...options.map(o => el("option",{value:o.id,textContent:o.nom||"Sans nom"}))); x.value = r[cle]; if (x.selectedIndex < 0) x.selectedIndex = 0; x.onchange = () => { r[cle] = x.value; sauver(); maj(); if (type === "gabarits" && cle !== "mannequin") ranger(); }; return el("label",{}, titre+" ", x); };
       const reserve = el("input",{type:"checkbox",checked:!!r.reserve}); reserve.onchange = () => { r.reserve = reserve.checked; sauver(); maj(); };
       const reglages = type === "gabarits" ? [el("div",{className:"grille"}, choix("vue","Vue",M.vues.filter(v => v.porte)), choix("mains","Mains",MAINS), choix("mannequin","Mannequin sur la photo",M.mannequins)), el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, reserve, "Réservée à ce mannequin")] : [];
+      if (type === "produits") reglages.push(el("div",{className:"grille"}, ...Object.entries(FINITIONS).map(([k,F]) => choix(k, F.nom, [{id:"",nom:"Selon ses photos"}, ...F.choix]))));
       const porte = el("input",{type:"checkbox",checked:!!r.porte}); porte.onchange = () => { r.porte = porte.checked; sauver(); };
       const mini = el("img",{alt:""}), titre = el("span"), majTete = () => { titre.textContent = r.nom||"Sans nom"; mini.hidden = !r.images.length; if (r.images.length) mini.src = r.images[0]; };
       nom.addEventListener("input", majTete); majTete();
       const n = el("details",{className:"item",open:!r.nom}), suppr = deuxClics(el("button",{type:"button",className:"petit discret",textContent:"Supprimer"}), () => { M[type] = M[type].filter(x => x !== r); n.remove(); sauver(); majChoix(); });
-      n.append(el("summary",{}, mini, titre), el("div",{}, el("div",{className:"tete"}, nom, suppr), ...(type === "gabarits" ? reglages : [note]), ...(type === "vues" ? [el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, porte, "Porté par un mannequin")] : []), zoneRefs("Photos : clique ou glisse-les ici", r.images, () => { majTete(); sauver(); }).noeud));
+      n.append(el("summary",{}, mini, titre), el("div",{}, el("div",{className:"tete"}, nom, suppr), ...(type === "gabarits" ? reglages : [note, ...reglages]), ...(type === "vues" ? [el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, porte, "Porté par un mannequin")] : []), zoneRefs("Photos : clique ou glisse-les ici", r.images, () => { majTete(); sauver(); }).noeud));
       return n;
     };
     // Les gabarits sont rangés par vue, puis par position des mains
@@ -713,7 +732,7 @@ function majChoix() {
 
 // ---------- Choix en images : modèles × tissus ----------
 const choisisM = new Set(), choisisT = new Set();
-function viderChoix() { choisisM.clear(); choisisT.clear(); $("tissusMots").value = ""; }
+function viderChoix() { $("pinces").value = $("bas").value = ""; choisisM.clear(); choisisT.clear(); $("tissusMots").value = ""; }
 function afficherTuiles() {
   for (const [id,type,choix,vide] of [["tuilesModeles","produits",choisisM,"Aucun modèle dans la fiche. Ajoute-les dans « Fiche de la marque »."],["tuilesTissus","tissus",choisisT,"Aucun tissu dans la fiche."]]) {
     const liste = M?.[type] ?? [];
@@ -721,13 +740,20 @@ function afficherTuiles() {
     $(id).replaceChildren(...liste.map(r => {
       const b = el("button",{type:"button",className:"tuile"}, r.images.length ? el("img",{src:r.images[0],alt:""}) : el("i"), el("span",{textContent:r.nom||"Sans nom"}));
       b.setAttribute("aria-pressed", choix.has(r.id));
-      b.onclick = () => { choix.has(r.id) ? choix.delete(r.id) : choix.add(r.id); b.setAttribute("aria-pressed", choix.has(r.id)); maj(); };
+      b.onclick = () => { choix.has(r.id) ? choix.delete(r.id) : choix.add(r.id); b.setAttribute("aria-pressed", choix.has(r.id)); direPinces(); maj(); };
       return b;
     }), ...(liste.length ? [] : [el("p",{textContent:vide,style:"grid-column:1/-1;margin:0"})]));
   }
   if (!M?.produits.length) $("blocLot").open = true;
+  direPinces();
 }
 $("tissusMots").oninput = () => maj();
+for (const [k,F] of Object.entries(FINITIONS)) { $(k).append(el("option",{value:"",textContent:k === "pinces" ? "Celles du modèle" : "Celui du modèle"}), ...F.choix.map(c => el("option",{value:c.id,textContent:c.nom}))); $(k).onchange = () => { quitterRecette(); direPinces(); }; }
+// Rappelle ce que « du modèle » veut dire pour les modèles choisis
+function direPinces() {
+  const l = M?.produits.filter(m => choisisM.has(m.id)) ?? [];
+  for (const [k,F] of Object.entries(FINITIONS)) { const n = [...new Set(l.map(m => F.choix.find(c => c.id === m[k])?.nom ?? "selon ses photos"))], base = k === "pinces" ? "Celles du modèle" : "Celui du modèle"; $(k).options[0].textContent = n.length === 1 ? `${base} : ${n[0].toLowerCase()}` : base; }
+}
 // Tous les produits à photographier : combinaisons choisies, puis produits ajoutés à la main
 function articles() {
   if (!M) return [];
@@ -759,7 +785,7 @@ function appliquerRecette(x) {
     if (x.da && x.da !== $("da").value && M.das.some(d => d.id === x.da)) { $("da").value = x.da; afficherDa(); remplir(); }
     if (x.mannequin) photos.forEach(p => { p.mannequins.value = x.mannequin; if (p.mannequins.selectedIndex < 0) p.mannequins.value = ""; });
   }
-  for (const id of ["format","taille","versions","modele"]) choisirSi(id, x[id]);
+  for (const id of ["format","taille","versions","modele","pinces","bas"]) choisirSi(id, x[id]);
   $("recadrage").value = x.recadrage; if ($("recadrage").selectedIndex < 0) $("recadrage").value = "";
   recette = x.id; afficherRecettes(); choisirMode(x.mode);
 }
@@ -769,7 +795,7 @@ $("garderRecette").onclick = () => {
   const nom = $("nomRecette").value.trim(); if (!nom) return $("nomRecette").focus();
   const meme = M.recettes.find(x => slug(x.nom) === slug(nom)), serie = mode === "serie";
   const x = {...recetteVide, id:meme?.id ?? nouvelId(), nom, mode:serie ? "serie" : "edito", vues:serie ? [...cochees].filter(v => M.vues.some(y => y.id === v)) : [], mannequin:serie ? $("mannequinSerie").value : "", tenue:serie ? $("tenueSerie").value.trim() : "", da:serie ? "" : $("da").value};
-  for (const id of ["format","taille","versions","modele","recadrage"]) x[id] = $(id).value;
+  for (const id of ["format","taille","versions","modele","recadrage","pinces","bas"]) x[id] = $(id).value;
   if (meme) M.recettes[M.recettes.indexOf(meme)] = x; else M.recettes.push(x);
   recette = x.id; $("nomRecette").value = ""; $("rangRecette").hidden = true; sauver(); afficherRecettes();
 };
@@ -799,7 +825,7 @@ function lireCommande(texte) {
   for (const ligne of texte.split("\n")) {
     if (!ligne.trim()) continue;
     const m = ligne.match(/^\s*([\p{L} ]{2,20}?)\s*:\s*(.*)$/u), cle = m && slug(m[1]).replace(/s$/,""), v = m?.[2].trim();
-    const connue = ["recette","modele","tissu","produit","photo","vue","mannequin","tenue","da","scene","format","taille","version","recadrage","moteur"].includes(cle);
+    const connue = ["recette","modele","tissu","produit","photo","vue","mannequin","tenue","da","scene","format","taille","version","recadrage","moteur","pince","ba"].includes(cle);
     if (!connue) { if (scene) { c.scenes[c.scenes.length-1] += " "+ligne.trim(); continue; } erreurs.push(`Ligne non comprise : « ${ligne.trim()} ».`); continue; }
     scene = cle === "scene"; if (!v) continue;
     if (cle === "recette") c.recette = nommer(M.recettes, v, "Recette");
@@ -816,12 +842,14 @@ function lireCommande(texte) {
     if (cle === "taille") c.taille = options("taille", v, "Taille");
     if (cle === "version") c.versions = options("versions", v, "Versions");
     if (cle === "recadrage") c.recadrage = options("recadrage", v, "Recadrage");
+    if (cle === "pince") c.pinces = options("pinces", v, "Pinces");
+    if (cle === "ba") c.bas = options("bas", v, "Bas");
     if (cle === "moteur") c.modele = options("modele", v, "Moteur");
   }
   return {c, erreurs};
 }
 $("exempleCommande").onclick = () => { if (!$("commande").value.trim()) $("commande").value = EXEMPLE; noter("msgCommande",
-  "Une ligne par réglage : recette, modeles, tissus, vues, mannequin, tenue, da, format, taille, versions, recadrage.\nUn produit précis : « produit : Gurkha, flanelle marine », suivi si besoin de « photo : https://… ». Une photo d'édito : « scene : … »."); };
+  "Une ligne par réglage : recette, modeles, tissus, vues, mannequin, tenue, da, pinces, bas, format, taille, versions, recadrage.\nUn produit précis : « produit : Gurkha, flanelle marine », suivi si besoin de « photo : https://… ». Une photo d'édito : « scene : … »."); };
 $("remplirCommande").onclick = async () => {
   if (!M) return noter("msgCommande","Crée d'abord une marque.", true);
   if (!$("commande").value.trim()) return noter("msgCommande","Écris ou colle d'abord une commande.", true);
@@ -850,7 +878,7 @@ $("remplirCommande").onclick = async () => {
   $("tissusMots").value = (c.tissus ?? []).filter(t => !t.fiche).map(t => t.mots).join(", ");
   for (const p of c.produits) { ajouterLigne("", p.images); const l = lignes[lignes.length-1]; l.modele.value = p.modele.id; if (p.tissu) l.tissu.value = p.tissu.id; else l.detail.value = p.mots; }
   if (c.produits.length) $("blocLot").open = true;
-  for (const k of ["format","taille","versions","recadrage","modele"]) if (c[k] != null) $(k).value = c[k];
+  for (const k of ["format","taille","versions","recadrage","modele","pinces","bas"]) if (c[k] != null) $(k).value = c[k];
   if (c.vues || c.mannequin || c.tenue || c.da || c.format || c.taille || c.versions || c.recadrage != null || c.modele) quitterRecette();
   afficherTuiles(); afficherVues(); choisirMode(edito ? "edito" : "serie"); $("blocCommande").close();
 };
@@ -906,18 +934,29 @@ deuxClics($("viderSerie"), viderSerie);
 }
 const vuesChoisies = () => (M?.vues ?? []).filter(v => cochees.has(v.id));
 const ROLE_SILHOUETTE = "la silhouette à reproduire, en priorité absolue, pour un homme comme pour une femme. Copier exactement la hauteur de taille (le haut du pantalon arrive à la même hauteur sur le corps, nettement au-dessus du nombril, buste court et jambes très longues) et la largeur de jambe jusqu'à l'ourlet. Ne copier ni le tissu, ni la couleur, ni le motif, ni le ceinturage, ni la tenue, ni la personne, ni la pose, ni le cadrage, ni le décor, ni la lumière";
+const vueDeDos = v => /\bdos\b/i.test(v?.nom ?? "");
+// Le choix du formulaire l'emporte, puis la photo du produit, puis la fiche du modèle
+function finitions(modele, photo, dos) {
+  return Object.entries(FINITIONS).flatMap(([k,F]) => {
+    if (dos && k === "pinces") return [];
+    const x = F.choix.find(c => c.id === ($(k).value || (photo ? "" : modele?.[k])));
+    return x ? [`${F.nom}, à respecter exactement, même si une image jointe montre autre chose : ${x.texte}`] : photo ? [`${F.nom} : exactement comme sur la photo du produit${k === "pinces" ? ", même nombre et même sens" : ""}.`] : [];
+  });
+}
+const pincesDe = m => $("pinces").value || m?.pinces;
 const ROLE_PRODUIT = "le produit exact à photographier. Reproduire sa couleur, sa matière, son motif, sa coupe et tous ses détails. Ignorer le fond, la personne, sa tenue et sa pose";
-function decrireArticle(a, joindre, blocs) {
+function decrireArticle(a, joindre, blocs, dos) {
   joindre(a.refs, ROLE_PRODUIT);
   blocs.push(`Produit : ${a.nom||"voir photos"}. ${a.detail}`.trim());
   if (a.modele) {
     // Sans tissu ni précision, les photos du modèle montrent aussi la bonne couleur
     const seul = !a.refs.length && !a.tissu && !a.couleur && !a.detail;
     blocs.push(`Construction : ${a.modele.nom}. ${a.modele.note}`);
-    joindre(a.modele.images, seul ? ROLE_PRODUIT : "la construction du modèle (ceinturage, plis, boutons). Ne pas copier sa couleur ni sa matière");
+    joindre(a.modele.images, seul ? ROLE_PRODUIT : `la construction du modèle (ceinturage, boutons${pincesDe(a.modele) ? "" : ", plis"}).${pincesDe(a.modele) ? " Pour les pinces, suivre le texte." : ""} Ne pas copier sa couleur ni sa matière`);
   }
   if (a.tissu) { blocs.push(`Tissu : ${a.tissu.nom}. ${a.tissu.note}`); joindre(a.tissu.images, TYPES.tissus.consigne); }
   if (a.couleur) blocs.push(`Tissu, couleur et matière du produit : ${a.couleur}.`);
+  blocs.push(...finitions(a.modele, a.refs.length > 0, dos));
 }
 // La photo est livrée recadrée : on demande de la marge là où l'image sera coupée
 function marge(format, recadrage) {
@@ -956,13 +995,13 @@ function composerGabarit(a, v, suite, g) {
   joindre(g.images.slice(0,1), "la photo de base à retoucher");
   const qui = autrePersonne(g);
   const blocs = [`Retouche de l'image 1. Garder strictement identiques : ${qui ? "la pose exacte, la position de chaque bras, de chaque main et de chaque jambe, l'orientation de la tête et le regard, les accessoires et meubles de la scène, le cadrage, la taille du corps dans l'image," : "la personne et son visage, sa pose, ses mains, le cadrage, ses proportions,"} la hauteur exacte du haut du pantalon sur le corps, la largeur et la longueur des jambes, le tombé et la direction de la lumière. Le cadrage final est exactement celui de l'image 1 : ce qui n'y est pas visible ne doit pas apparaître.`, `Vue demandée : ${v.note}`,
-    "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas. Refaire le ceinturage en entier d'après la construction demandée, avec chacun de ses éléments (patte, boutons, passants, boucles) à sa place et visible sous cet angle, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, mur et sol, avec une ombre naturelle sous les pieds.` : ""), ...marge($("format").value, $("recadrage").value)];
+    "Changer seulement :\n1. Le pantalon : le tissu, la couleur, le ceinturage, les pinces et le bas décrits plus bas. Les pinces et le bas de la photo de base ne comptent pas : les refaire. Refaire le ceinturage en entier d'après la construction demandée, avec chacun de ses éléments (patte, boutons, passants, boucles) à sa place et visible sous cet angle, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, mur et sol, avec une ombre naturelle sous les pieds.` : ""), ...marge($("format").value, $("recadrage").value)];
   if (qui) {
     blocs.push(`Changer aussi la personne, en entier : visage, cheveux, peau, mains, carrure et morphologie. À sa place, dans la même pose : ${qui.nom}. ${qui.note} Il ne doit rien rester de la personne de l'image 1. Le corps est naturel et bien proportionné, et le haut du pantalon reste à la même hauteur dans l'image.`);
     joindre(qui.images, TYPES.mannequins.consigne);
   }
   blocs.push(...lumiereSuivante());
-  decrireArticle(a, joindre, blocs);
+  decrireArticle(a, joindre, blocs, vueDeDos(v));
   joindre(M.fond, "le studio. Reprendre exactement son mur, son sol, leur couleur, et leur clarté. Ignorer toute personne, tout vêtement et le cadrage");
   if (suite) roles.push(`Image ${images.length+1} : ce même pantalon, photographié le même jour. Même tissu, même couleur, mêmes détails, même haut, mêmes souliers${qui ? ", et la même personne : reprendre exactement son visage, ses cheveux et sa peau" : ""}. Elle ne sert qu'à ça : ne reprendre ni son cadrage, ni sa distance, ni sa pose, ni son soleil. Le cadrage reste celui de l'image 1.`);
   if (M.regles) blocs.push("Règles :\n"+M.regles);
@@ -974,7 +1013,7 @@ function composerSerie(a, v, suite) {
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   if (M.regles) blocs.push("Règles à respecter avant tout :\n"+M.regles);
   if (v.porte) { blocs.push(...lumiereSuivante()); joindre(M.silhouette, ROLE_SILHOUETTE); }
-  decrireArticle(a, joindre, blocs);
+  decrireArticle(a, joindre, blocs, vueDeDos(v));
   const qui = v.porte && M.mannequins.find(x => x.id === $("mannequinSerie").value);
   if (qui) { blocs.push(`Mannequin : ${qui.nom}. ${qui.note}`); joindre(qui.images, TYPES.mannequins.consigne); }
   if (v.porte && tenue) blocs.push("Tenue, identique sur toutes les vues : "+tenue);
@@ -1017,6 +1056,7 @@ function composer(p, suite, a) {
     const r = M?.[t].find(x => x.id === p[t].value); if (!r) continue;
     r.images.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ${T.consigne}.`); });
     blocs.push(`${T.un} : ${r.nom}. ${r.note}`.trim());
+    if (t === "produits") blocs.push(...finitions(r, p.refs.length > 0 && !pincesDe(r)));
   }
   if (a) {
     decrireArticle(a, (liste, role) => liste.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ${role}.`); }), blocs);
@@ -1239,6 +1279,8 @@ Compare le résultat aux références et aux règles : construction du vêtement
 - Vérifie les règles écrites une par une. Elles l'emportent sur les images : une image donnée pour la construction, le cadrage ou le fond ne dit rien de l'ourlet, du revers ni de la largeur de jambe.
 - Largeur de jambe : compare la largeur au genou et à l'ourlet. Si la jambe se resserre alors que la commande demande une coupe large ou droite, signale-le.
 - Poches, boutons, boucles et passants : compte-les un par un et note de quel côté ils sont, puis compare à la commande et aux règles. Sur une vue de face, la droite du mannequin est à gauche de l'image. Une fente de poche en trop, même petite ou à moitié cachée par une main, est un défaut.
+- Pinces : si la commande en donne le nombre et le sens, compte-les sur chaque jambe, puis regarde de quel côté est le bord plié et de quel côté tombe l'ombre. Un mauvais nombre ou un mauvais sens est un défaut grave. Si l'angle, le cadrage ou un tissu très sombre ne permet pas d'en être sûr, n'en parle pas.
+- Bas du pantalon : s'il est visible, vérifie simple, revers ou piqué selon la commande.
 - Mains : si une main est dans une poche, elle y entre naturellement, sans avant-bras coupé net ni doigts en trop.
 - Fond : s'il est nettement plus sombre, plus coloré ou moins uniforme que ce que la commande demande, signale-le.
 - Signale seulement un défaut clairement visible. Dans le doute, ne le signale pas.
