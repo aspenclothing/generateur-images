@@ -384,7 +384,7 @@ const MAX_REFS = 14, EN_PARALLELE = 5, DELAI_MAX = 300000;
 const REGLES = "Photo réaliste.\nReproduire fidèlement les vêtements des photos de référence.\nAucun texte, logo, signature ni légende sur l'image.";
 const TYPES = {
   mannequins:{titre:"Mannequins", un:"Mannequin", consigne:"le mannequin. Garder exactement le même visage"},
-  produits:{titre:"Modèles de vêtements", un:"Vêtement", consigne:"le vêtement à reproduire. Copier sa construction et ses détails, pas sa couleur si un tissu est précisé"},
+  produits:{titre:"Modèles de vêtements", un:"Vêtement", aide:"La première photo sert de base aux gros plans : une vraie photo, de face, avec le ceinturage et les plis bien nets. Les autres montrent les détails.", consigne:"le vêtement à reproduire. Copier sa construction et ses détails, pas sa couleur si un tissu est précisé"},
   tissus:{titre:"Tissus", un:"Tissu", consigne:"le tissu. Copier la couleur, le motif et son échelle"}
 };
 
@@ -975,6 +975,35 @@ const estGrosPlan = v => v.porte && /gros plan|détail/i.test(v.nom);
 const vuesEnOrdre = () => { const l = vuesChoisies(); return [...l.filter(estGrosPlan), ...l.filter(v => !estGrosPlan(v))]; };
 const MATIERE = "Matière du vêtement : vraie et fine, armure lisible de près, tombé lourd et naturel, ombres et plis de tissu propres à cette photo. Aucun motif en boucles ou en vermicelles, aucun aspect plastique.";
 const phraseMains = {hors:"Les mains sont hors des poches", une:"Une seule main est dans une poche, comme sur le guide", deux:"Les deux mains sont dans les poches, comme sur le guide"};
+// Gros plan : on retouche une vraie photo du modèle au lieu d'inventer le devant. C'est le seul moyen fiable d'avoir ses vrais plis
+const baseReelle = (a, v) => estGrosPlan(v) && !a.refs.length ? a.modele?.images[0] ?? null : null;
+function composerReel(a, v, suite) {
+  const images = [], roles = [];
+  const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
+  joindre([baseReelle(a, v)], "la vraie photo du vêtement, à retoucher");
+  if (a.tissu) joindre(a.tissu.images, TYPES.tissus.consigne);
+  joindre(M.fond, "le fond de studio. Reprendre sa couleur et sa lumière");
+  const nFond = M.fond.length ? images.length : 0, qui = M.mannequins.find(x => x.id === $("mannequinSerie").value);
+  if (qui) joindre(qui.images, "la personne : reprendre sa peau et sa carrure");
+  // Une vraie photo serrée ne montre pas le buste : sans ce repère, l'IA l'invente trop long et la taille paraît descendue
+  joindre(silhouettes(), "repère de proportions, volontairement flou et gris. Reprendre seulement la hauteur du haut du vêtement par rapport aux coudes et la longueur du buste");
+  const nSil = M.silhouette.length ? images.length : 0;
+  const tissu = a.tissu ? `${a.tissu.nom}. ${a.tissu.note}` : a.couleur, change = [
+    tissu && `Le tissu, sur tout le vêtement, ceinture en tissu comprise : ${tissu}`,
+    a.tenue && `Le haut : ${a.tenue} Il est rentré et s'arrête au bord supérieur du vêtement, sans jamais le recouvrir`,
+    nFond && `Le fond : celui de l'image ${nFond}`,
+    qui && `La peau et les mains : celles de cette personne, ${qui.nom}. ${qui.note}`
+  ].filter(Boolean);
+  const blocs = ["Retouche de l'image 1, une vraie photo. Garder strictement identiques la construction du vêtement, son ceinturage et ses accessoires, ses plis (nombre, place, longueur, sens, départ à la ceinture, ombres), sa braguette, ses coutures, ses poches et son tombé. Ne redessiner aucun pli.",
+    "Changer seulement :\n"+change.map((t,i) => `${i+1}. ${t.replace(/\.$/,"")}.`).join("\n"),
+    `Cadrage : ${v.note} Si l'image 1 est plus serrée ou plus large que le format demandé, prolonger la photo naturellement en haut et en bas. Le haut du vêtement est dans le quart supérieur de l'image.${nSil ? ` Proportions du corps : celles de l'image ${nSil}. Buste COURT : bras le long du corps, les coudes arrivent exactement au niveau du haut du vêtement, jamais plus haut. On ne voit que le bas de la poitrine, ni les épaules ni le cou.` : ""}`,
+    `Construction, visible en entier : ${a.modele.nom}. ${a.modele.note}`, ...marge($("format").value, $("recadrage").value), ...lumiereSuivante()];
+  if (M.regles) blocs.push("Règles :\n"+M.regles);
+  blocs.push(MATIERE);
+  if (suite) roles.push(`Image ${images.length+1} : ce même vêtement, photographié le même jour. Reprendre sa couleur et sa matière exactes, pas ses plis ni son cadrage.`);
+  blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
+  return {texte:blocs.join("\n\n"), images};
+}
 function composerSerie(a, v, suite, pose) {
   // Avec un guide, la pose écrite dans la vue ne compte plus
   const note = pose ? v.note.replace(/(^|(?<=[.!]) )Pose [^.]*\./g,"").trim() : v.note;
@@ -1657,7 +1686,7 @@ async function lancer() {
         const suite = v.porte && tetes[1] ? "serie" : v !== socle && bases[1] ? "produit" : "";
         for (let n = 1; n <= +$("versions").value; n++) {
           nombre++;
-          const g = gabaritSuivant(v), c = composerSerie(l, v, suite, g && {image:await flouter(g.images[0]), nom:g.nom, mains:g.mains}), nbRefs = c.images.length + (suite ? 1 : 0);
+          const reel = baseReelle(l, v), g = reel ? null : gabaritSuivant(v), c = reel ? composerReel(l, v, suite) : composerSerie(l, v, suite, g && {image:await flouter(g.images[0]), nom:g.nom, mains:g.mains}), nbRefs = c.images.length + (suite ? 1 : 0);
           if (nbRefs > MAX_REFS) return refuser(`${nom} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
           const job = {...reglages, produit:nomCourt(l.nom || "Produit"), genre:"Studio", vue:v.id, mannequin:$("mannequinSerie").value, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
           (suite === "serie" ? tetes[n].suite : suite ? bases[n].suite : jobs).push(job);
