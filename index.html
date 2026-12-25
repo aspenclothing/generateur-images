@@ -4,187 +4,274 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Générateur d'images</title>
+<title>Studio</title>
 <style>
-:root{--vert:#1f4a37;--texte:#1d1d1f;--gris:#6a6a70;--trait:#d9d9de;--fond:#f2f2f5}
+:root{--encre:#1f2023;--texte:#25262a;--gris:#6b6d75;--trait:#e1e2e6;--fond:#eeeff1;--carte:#fff;--creux:#f4f5f7;--anneau:#8a93a6;--ombre:0 1px 2px #1f20230a,0 4px 16px #1f20230a}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:28px 16px 120px}
-h1{font-size:26px;margin:0 0 20px}
-h2{font-size:18px;margin:0 0 4px}
-h3{font-size:16px;margin:20px 0 4px}
-section,details.bloc{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px}
-details.bloc>summary{font-size:18px;font-weight:700;cursor:pointer}
-p{margin:0 0 12px;color:var(--gris);font-size:14px}
-label{display:block;font-size:14px;font-weight:600}
-input,select,textarea{width:100%;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--trait);border-radius:10px;background:#fff;color:inherit;margin-top:4px}
-textarea{min-height:92px;resize:vertical}
-button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 15px;background:#e6e6eb;color:var(--texte);cursor:pointer}
-button.principal{background:var(--vert);color:#fff}
-button.petit{padding:6px 10px;font-size:13px;border-radius:9px}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid #7fb59c;outline-offset:2px}
-.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+h1{font-size:18px;margin:0;letter-spacing:-.01em}
+h2{font-size:16px;margin:0 0 2px;letter-spacing:-.01em}
+h3{font-size:14px;margin:0 0 8px}
+p{margin:0 0 12px;color:var(--gris);font-size:13.5px}
+label{display:block;font-size:13.5px;font-weight:600}
+input,select,textarea{width:100%;font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--trait);border-radius:10px;background:var(--carte);color:inherit;margin-top:4px}
+select{text-overflow:ellipsis}
+textarea{min-height:84px;resize:vertical}
+button,.bouton{font:inherit;font-weight:600;border:0;border-radius:11px;padding:9px 14px;background:#e4e5e9;color:var(--texte);cursor:pointer;text-decoration:none;display:inline-block;position:relative}
+button:hover,.bouton:hover{background:#dadbe0}
+button.principal{background:var(--encre);color:#fff}
+button.principal:hover{background:#36383d}
+button.petit,.bouton.petit{padding:6px 11px;font-size:13px;border-radius:9px}
+button.discret{background:none;color:var(--gris)}
+button.discret:hover{background:#e4e5e9;color:var(--texte)}
+button:disabled,button:disabled:hover{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--anneau);outline-offset:1px}
+.erreur{color:#a3372c}
+.haut{display:flex;align-items:center;gap:14px;padding:12px 22px;background:var(--carte);border-bottom:1px solid var(--trait);flex:none}
+.haut label{display:flex;align-items:center;gap:8px;margin-left:auto;font-weight:500;color:var(--gris)}
+.haut select{margin:0;width:230px;font-weight:600}
+.colonnes{flex:1;min-height:0;display:grid;grid-template-columns:minmax(440px,560px) 1fr}
+.gauche{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--trait)}
+.defile{flex:1;overflow-y:auto;padding:18px 22px 28px}
+.droite{overflow-y:auto;padding:18px 22px 40px}
+.onglets,.filtres{display:flex;gap:3px;background:#e0e1e6;border-radius:12px;padding:3px}
+.onglets{margin:16px 22px 0;flex:none}
+.onglets button,.filtres button{flex:1;background:none;border-radius:9px;padding:7px 12px;color:var(--gris);white-space:nowrap}
+.onglets button[aria-pressed=true],.filtres button[aria-pressed=true]{background:var(--carte);color:var(--texte);box-shadow:var(--ombre)}
+section,details.bloc{background:var(--carte);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--ombre)}
+details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border:solid var(--gris);border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px;transition:transform .15s}
+details[open]>summary::after{transform:rotate(-135deg)}
+details.bloc>summary{font-size:16px;font-weight:700}
+details.bloc>summary span{font-size:13px;font-weight:400;color:var(--gris);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.bloc[open]>summary{margin-bottom:10px}
+body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([data-mode=marque]) .fiche,body[data-mode=marque] .creer{display:none!important}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:10px}
 .rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.depot{position:relative;border:2px dashed var(--trait);border-radius:12px;padding:12px;text-align:center;color:var(--gris);font-size:14px;cursor:pointer;margin-top:10px;font-weight:400}
-.depot.survol{border-color:var(--vert);color:var(--vert)}
+.champ{margin-top:12px}
+.depot{position:relative;border:1.5px dashed #c6c8cf;background:var(--creux);border-radius:12px;padding:11px;text-align:center;color:var(--gris);font-size:13.5px;cursor:pointer;margin-top:10px;font-weight:400}
+.depot:hover,.depot.survol{border-color:var(--encre);color:var(--texte)}
 .depot input,.fichier input{position:absolute;width:1px;height:1px;opacity:0;padding:0}
-.depot:focus-within,.fichier:focus-within{outline:3px solid #7fb59c}
-.fichier{position:relative;display:inline-block;font-size:16px;border-radius:12px;padding:10px 15px;background:#e6e6eb;cursor:pointer}
+.depot:focus-within,.fichier:focus-within{outline:3px solid var(--anneau)}
 .vignettes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .vignettes:empty{display:none}
-.vignettes button{padding:0;border-radius:8px;overflow:hidden;position:relative;height:76px}
-.vignettes img{height:76px;display:block}
-.vignettes span{position:absolute;top:3px;right:3px;background:#000a;color:#fff;border-radius:9px;width:18px;height:18px;font-size:12px;line-height:18px}
+.vignettes button{padding:0;border-radius:8px;overflow:hidden;height:70px}
+.vignettes img{height:70px;display:block}
+.vignettes span{position:absolute;top:3px;right:3px;background:#1f2023b3;color:#fff;border-radius:9px;width:18px;height:18px;font-size:12px;line-height:18px}
 .carte{border-top:1px solid var(--trait);padding:14px 0}
+.carte:first-child{border-top:0;padding-top:6px}
 .tete{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
-.barre{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--trait);padding:12px 16px}
-.barre>div{max-width:968px;margin:0 auto;display:flex;gap:10px;align-items:center}
-#total{flex:1;font-size:14px}
-#resultats{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
-.res{background:var(--fond);border-radius:12px;padding:10px;font-size:14px;overflow-wrap:anywhere}
-.res img{width:100%;border-radius:8px;display:block;margin-bottom:8px}
-.res a{color:var(--vert);font-weight:600}
-.res textarea{min-height:64px;font-size:14px}
-.erreur{color:#a3261b}
-.style dl{margin:8px 0;font-size:14px}
-.style dt{font-weight:600;margin-top:6px}
-.style dd{margin:0}
+.item{border:1px solid var(--trait);border-radius:12px;margin-bottom:8px}
+.item>summary{padding:8px 12px;font-weight:600;font-size:14px;min-height:50px}
+.item>summary img{width:34px;height:34px;object-fit:cover;border-radius:7px}
+.item>div{padding:0 12px 12px}
+.coches{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.coche{display:flex;align-items:center;gap:8px;background:var(--creux);border-radius:10px;padding:8px 11px;font-weight:500;cursor:pointer}
+.coche input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--encre)}
 .minis{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .minis img{height:52px;border-radius:5px}
-.onglets{display:flex;gap:4px;background:#e3e3e8;border-radius:13px;padding:4px;margin-bottom:14px}
-.onglets button{flex:1;background:none;border-radius:10px}
-.onglets button[aria-pressed=true]{background:#fff;color:var(--vert)}
-body[data-mode=serie] .edito,body[data-mode=edito] .serie{display:none}
-.coches{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.coche{display:flex;align-items:center;gap:8px;background:var(--fond);border-radius:10px;padding:9px 12px;font-weight:500;cursor:pointer}
-.coche input{width:18px;height:18px;margin:0;accent-color:var(--vert)}
-.res .puce{font-size:12px;padding:5px 9px;border-radius:9px;background:#fff;font-weight:500}
+.style dl{margin:8px 0;font-size:13.5px}
+.style dt{font-weight:600;margin-top:6px}
+.style dd{margin:0}
+.barre{flex:none;display:flex;gap:10px;align-items:center;background:var(--carte);border-top:1px solid var(--trait);padding:12px 22px}
+#total{flex:1;font-size:14px}
+.avance{height:3px;background:var(--trait);flex:none}
+.avance i{display:block;height:100%;background:var(--encre);width:0;transition:width .3s}
+.teteGalerie{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.teteGalerie h2{margin-right:auto;font-size:18px}
+#resultats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.res{font-size:13px;min-width:0}
+.res .cadre{position:relative;aspect-ratio:2/3;border-radius:14px;overflow:hidden;background:#dfe0e4;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:var(--ombre)}
+.res .cadre>button:not(.etoile){padding:0;border-radius:0;width:100%;height:100%;background:none}
+.res img{width:100%;height:100%;object-fit:cover;display:block}
+.res .cadre>button:focus-visible{outline-offset:-4px}
+.res .texte{padding:14px;color:var(--gris);overflow-wrap:anywhere}
+.res.encours .cadre{background:linear-gradient(100deg,#dfe0e4 40%,#eceded 50%,#dfe0e4 60%) 0/250% 100%;animation:passe 1.8s linear infinite}
+@keyframes passe{from{background-position:125% 0}to{background-position:-125% 0}}
+@media (prefers-reduced-motion:reduce){.res.encours .cadre{animation:none}}
+.res .etoile{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;padding:0;background:#ffffffd9;font-size:17px;line-height:34px;color:var(--gris)}
+.res .etoile[aria-pressed=true]{color:var(--encre)}
+.res .legende{padding:7px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.res .legende small{display:block;font-weight:400;color:var(--gris);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.res .texte.erreur{color:#a3372c}
+.coche:has(input:disabled){opacity:.45;cursor:default}
+.res .rang{margin-top:8px}
+.vide{padding:60px 20px;text-align:center;color:var(--gris)}
+dialog{border:0;border-radius:18px;padding:0;color:inherit;box-shadow:0 20px 70px #1f202340}
+dialog::backdrop{background:#1f202399}
+#blocCle{width:min(480px,92vw);padding:22px}
+#vue{width:min(1240px,95vw);height:92vh;max-height:none}
+#vue[open]{display:grid;grid-template-columns:1fr 360px}
+.vueImage{background:#dcdde1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;position:relative}
+.vueImage img{max-width:100%;max-height:92vh;display:block}
+.vueImage .fleche{position:absolute;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;padding:0;background:#ffffffd9;font-size:20px}
+#avant{left:14px}#apres{right:14px}
+.vueCote{padding:20px;overflow-y:auto}
+.puce{font-size:12.5px;padding:6px 10px;border-radius:9px;background:var(--creux);font-weight:500;text-align:left}
+@media (max-width:1000px){
+html,body{height:auto}
+.colonnes{display:block}.gauche{border:0}.defile,.droite{overflow:visible;padding:16px 14px}
+.onglets{margin:14px 14px 0}.haut{padding:10px 14px}.haut label{font-size:0;gap:0}.haut select{width:150px;font-size:15px}.haut button{white-space:nowrap}
+.barre{position:sticky;bottom:0;z-index:2;padding:10px 14px}
+#resultats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+#vue[open]{display:block;overflow-y:auto}.vueImage img{max-height:70vh}
+}
 </style>
 </head>
-<body>
-<main>
-<h1>Générateur d'images</h1>
+<body data-mode="serie">
+<header class="haut">
+<h1>Studio</h1>
+<label>Marque <select id="marque"></select></label>
+<button id="ouvrirCle" class="petit">Clé Google</button>
+</header>
 
+<div class="colonnes">
+<main class="gauche">
+<div class="onglets" role="group" aria-label="Que veux-tu faire ?">
+<button id="modeSerie">Photos produits</button>
+<button id="modeEdito">Édito</button>
+<button id="modeMarque">Fiche de la marque</button>
+</div>
+
+<div class="defile">
 <section id="apercu" hidden>
 <h2 class="erreur">Cette page est ouverte dans un aperçu</h2>
 <p>Google n'est pas joignable depuis un aperçu. Ouvre la page dans Chrome.</p>
 </section>
 
-<details class="bloc" id="blocCle">
-<summary>Clé Google</summary>
-<p style="margin-top:8px">À coller une seule fois. Elle est enregistrée dans ce navigateur, sur ce PC, et n'est envoyée qu'à Google.</p>
-<label>Clé API <input id="cle" type="password" autocomplete="off" spellcheck="false"></label>
-<div class="rang"><button id="tester">Tester la clé (gratuit)</button></div>
-<p id="resTest" role="status" style="margin:10px 0 0"></p>
-</details>
-
-<div class="onglets" role="group" aria-label="Type de photos">
-<button id="modeSerie">Photos produits en série</button>
-<button id="modeEdito">Édito avec une DA</button>
-</div>
-
-<section>
-<h2>Marque</h2>
-<p class="serie">Le mannequin, les règles et les vues viennent de la fiche de la marque.</p>
-<p class="edito">Choisis la marque et la DA, puis remplis : une photo est préparée pour chaque scène.</p>
-<div class="grille">
-<label>Marque <select id="marque"></select></label>
-<label class="edito">DA <select id="da"></select></label>
-</div>
-<div class="rang">
-<button id="remplir" class="principal edito">Remplir les photos</button>
-<button id="nouvelleMarque">Nouvelle marque</button>
-<label class="fichier">Importer une fiche<input id="importer" type="file" accept=".json,application/json"></label>
-<button id="exporter">Sauvegarder la fiche</button>
-</div>
-<p id="msgMarque" role="status" style="margin:10px 0 0"></p>
-</section>
-
 <section class="serie">
 <h2>1. Tes produits</h2>
-<p>Dépose toutes tes photos d'un coup : chaque photo crée un produit. Ajoute ensuite d'autres vues du même produit dans sa ligne, si tu en as.</p>
+<p>Dépose toutes tes photos d'un coup : chaque photo crée un produit.</p>
 <div id="lot"></div>
 <div id="produitsSerie"></div>
-<div class="rang"><button id="ajouterProduit" class="petit">Ajouter un produit vide</button><button id="viderSerie" class="petit">Tout retirer</button></div>
+<div class="rang"><button id="ajouterProduit" class="petit">Ajouter un produit vide</button><button id="viderSerie" class="petit discret">Tout retirer</button></div>
 </section>
 <section class="serie">
-<h2>2. Les vues à générer</h2>
-<p>Chaque vue cochée est générée pour chaque produit. Elles se modifient dans la fiche de la marque. La première vue portée sert de référence aux autres : même tenue, même fond, mêmes détails.</p>
+<h2>2. Les vues</h2>
+<p>Chaque vue cochée est générée pour chaque produit. La première vue portée sert de référence aux autres.</p>
 <div id="vues" class="coches"></div>
-<label class="coche" style="display:inline-flex;margin-top:10px"><input type="checkbox" id="valider">Valider la première photo portée avant de lancer les autres</label>
 <div class="grille"><label>Mannequin pour les vues portées <select id="mannequinSerie"></select></label></div>
+<label class="coche champ"><input type="checkbox" id="valider">Valider la première photo portée avant de lancer les autres</label>
 </section>
 
-<details class="bloc" id="fiche">
-<summary>Fiche de la marque</summary>
-<p style="margin-top:8px">Enregistrée au fur et à mesure dans ce navigateur, jamais en ligne. Sauvegarde-la en fichier de temps en temps : elle disparaît si tu vides les données de Chrome.</p>
-<label>Nom de la marque <input id="nom"></label>
-<label style="margin-top:12px">Règles à respecter sur toutes les photos <textarea id="regles"></textarea></label>
-<label style="margin-top:12px">Tenue pour les vues portées <textarea id="tenue" placeholder="Ex. : t-shirt blanc uni rentré, souliers noirs. La même sur toutes les photos."></textarea></label>
-<div id="fond"></div>
-<label style="margin-top:12px">Corrections rapides, une par ligne <textarea id="corrections"></textarea></label>
-<div id="listes"></div>
-<div class="rang"><button id="supprMarque" class="petit">Supprimer cette marque</button></div>
-</details>
-
+<section class="edito">
+<h2>1. La direction artistique</h2>
+<label class="champ">DA <select id="da"></select></label>
+<div class="rang"><button id="remplir" class="petit">Remettre les scènes de la DA</button></div>
+</section>
 <details class="bloc edito" id="blocAnalyse">
 <summary>Créer une DA à partir d'images</summary>
-<p style="margin-top:8px">Dépose ou colle (Ctrl+V) 5 à 15 images que tu aimes. L'IA en tire la caméra, la lumière, les couleurs, le grain, les cadrages et les poses. Seule cette analyse sert ensuite à générer : les images ne sont ni recopiées ni gardées.</p>
+<p>Dépose ou colle (Ctrl+V) 5 à 15 images que tu aimes. L'IA en tire la caméra, la lumière, les couleurs, le grain, les cadrages et les poses. Seule cette analyse sert ensuite à générer : les images ne sont ni recopiées ni gardées.</p>
 <div id="inspis"></div>
-<label style="margin-top:12px">Ton intention (facultatif) <textarea id="intention" style="min-height:60px" placeholder="Ex. : collection d'hiver, ambiance calme, à la maison"></textarea></label>
+<label class="champ">Ton intention (facultatif) <textarea id="intention" style="min-height:60px" placeholder="Ex. : collection d'hiver, ambiance calme, à la maison"></textarea></label>
 <div class="rang"><button id="analyser" class="principal">Analyser les images</button></div>
 <p id="msgAnalyse" role="status" style="margin:10px 0 0"></p>
 <div id="styles"></div>
 </details>
-
 <details class="bloc edito" id="blocDa">
-<summary>DA choisie</summary>
-<p style="margin-top:8px">L'ambiance est commune à toutes les photos : décor, lumière, couleurs, grain.</p>
+<summary>Modifier la DA</summary>
+<p>L'ambiance est commune à toutes les photos : décor, lumière, couleurs, grain.</p>
 <label>Nom de la DA <input id="daNom"></label>
-<label style="margin-top:12px">Ambiance <textarea id="daAmbiance" style="min-height:130px"></textarea></label>
+<label class="champ">Ambiance <textarea id="daAmbiance" style="min-height:180px"></textarea></label>
 <div id="daImages"></div>
 <div class="rang">
-<button id="daScenes">Enregistrer les photos ci-dessous comme scènes</button>
-<button id="daNouvelle">Nouvelle DA</button>
-<button id="daSuppr" class="petit">Supprimer cette DA</button>
+<button id="daScenes" class="petit">Enregistrer les photos ci-dessous comme scènes</button>
+<button id="daNouvelle" class="petit">Nouvelle DA</button>
+<button id="daSuppr" class="petit discret">Supprimer cette DA</button>
 </div>
 <p id="msgDa" role="status" style="margin:10px 0 0"></p>
 </details>
-
 <section class="edito">
-<h2>Photos à générer</h2>
+<h2>2. Les photos</h2>
 <div id="photos"></div>
-<button id="ajouter">Ajouter une photo</button>
+<button id="ajouter" class="petit">Ajouter une photo</button>
 <div class="coches" style="margin-top:14px">
-<label class="coche"><input type="checkbox" id="chaine">Garder la série cohérente : la première photo sert de référence aux autres (lieu, lumière, couleurs, grain)</label>
+<label class="coche"><input type="checkbox" id="chaine">Série cohérente : la première photo sert de référence aux autres</label>
 <label class="coche"><input type="checkbox" id="validerEdito">Valider la première photo avant de lancer les autres</label>
 </div>
 </section>
 
-<section>
-<h2>Réglages</h2>
+<details class="bloc creer" id="reglages">
+<summary>Réglages <span id="resumeReglages"></span></summary>
 <div class="grille">
 <label>Modèle <select id="modele"></select></label>
 <label>Format <select id="format"><option>2:3</option><option>3:2</option><option>4:5</option><option>1:1</option><option>9:16</option><option>16:9</option></select></label>
 <label>Taille <select id="taille"></select></label>
 <label>Versions par photo <select id="versions"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
 </div>
-</section>
+<label class="coche champ"><input type="checkbox" id="autoTel">Télécharger chaque photo automatiquement</label>
+</details>
 
-<section id="blocResultats" hidden>
-<h2>Résultats</h2>
-<p>Chaque image est aussi enregistrée dans tes Téléchargements. Pour corriger, écris ce qu'il faut changer sous la photo : le reste est gardé.</p>
-<div id="resultats"></div>
+<section class="fiche">
+<h2>Tes marques</h2>
+<p>Les fiches restent dans ce navigateur, jamais en ligne. Sauvegarde-les en fichier de temps en temps : elles disparaissent si tu vides les données de Chrome.</p>
+<div class="rang" style="margin-top:0">
+<button id="nouvelleMarque" class="petit">Nouvelle marque</button>
+<label class="fichier bouton petit">Importer une fiche<input id="importer" type="file" accept=".json,application/json"></label>
+<button id="exporter" class="petit">Sauvegarder la fiche</button>
+</div>
+<p id="msgMarque" role="status" style="margin:10px 0 0"></p>
 </section>
-</main>
+<section class="fiche" id="fiche">
+<h2>Identité et règles</h2>
+<label class="champ">Nom de la marque <input id="nom"></label>
+<label class="champ">Règles à respecter sur toutes les photos <textarea id="regles" style="min-height:170px"></textarea></label>
+<label class="champ">Corrections rapides, une par ligne <textarea id="corrections"></textarea></label>
+</section>
+<div class="fiche" id="listes"></div>
+<section class="fiche">
+<h2>Vues portées</h2>
+<label class="champ">Tenue <textarea id="tenue" placeholder="Ex. : t-shirt blanc uni rentré, souliers noirs. La même sur toutes les photos."></textarea></label>
+<div id="fond"></div>
+</section>
+<div class="fiche"><button id="supprMarque" class="petit discret">Supprimer cette marque</button></div>
+</div>
 
-<div class="barre"><div>
+<div class="avance" id="avance" hidden><i></i></div>
+<div class="barre">
 <span id="total" role="status"></span>
 <button id="stop" hidden>Arrêter</button>
-<button id="lancer" class="principal">Générer</button>
-</div></div>
+<button id="lancer" class="principal creer">Générer</button>
+</div>
+</main>
+
+<aside class="droite" id="blocResultats" aria-label="Galerie">
+<div class="teteGalerie">
+<h2>Galerie</h2>
+<div class="filtres" role="group" aria-label="Filtrer"><button id="filtreToutes" aria-pressed="true">Toutes</button><button id="filtreFavorites" aria-pressed="false">Favorites</button></div>
+<button id="menage" class="petit discret">Effacer les non favorites</button>
+</div>
+<div id="resultats"></div>
+<div class="vide" id="videGalerie">Tes photos apparaîtront ici. Elles restent dans ce navigateur, même si tu fermes la page.</div>
+</aside>
+</div>
+
+<dialog id="blocCle" aria-label="Clé Google">
+<h2>Clé Google</h2>
+<p>À coller une seule fois. Elle est enregistrée dans ce navigateur, sur ce PC, et n'est envoyée qu'à Google.</p>
+<label>Clé API <input id="cle" type="password" autocomplete="off" spellcheck="false"></label>
+<p id="resTest" role="status" style="margin:10px 0 0"></p>
+<div class="rang"><button id="tester">Tester la clé (gratuit)</button><button id="fermerCle" class="principal">Fermer</button></div>
+</dialog>
+
+<dialog id="vue" aria-label="Photo agrandie">
+<div class="vueImage"><img id="vueImg" alt=""><button id="avant" class="fleche" aria-label="Photo précédente">‹</button><button id="apres" class="fleche" aria-label="Photo suivante">›</button></div>
+<div class="vueCote">
+<div class="tete"><h2 id="vueTitre"></h2><button id="fermerVue" class="petit">Fermer</button></div>
+<p id="vueInfos"></p>
+<div class="rang" style="margin-top:0"><button id="vueFav" class="petit"></button><button id="vueTel" class="petit">Télécharger</button><button id="vueOriginal" class="petit">Voir l'original</button></div>
+<div id="vueSuite" class="rang"></div>
+<h3 style="margin-top:22px">Corriger</h3>
+<div id="vuePuces" class="coches"></div>
+<textarea id="vueQuoi" class="champ" aria-label="Ce qu'il faut corriger" placeholder="Ex. : jambe plus large, enlève le revers"></textarea>
+<div class="rang"><button id="vueCorriger" class="principal"></button></div>
+<p id="vueMsg" role="status" style="margin:10px 0 0"></p>
+<div class="rang" style="margin-top:28px"><button id="vueSuppr" class="petit discret">Effacer de la galerie</button></div>
+</div>
+</dialog>
 
 <script>
 const BASE = "https://generativelanguage.googleapis.com/v1beta/", URL_API = BASE+"interactions";
@@ -223,12 +310,16 @@ const dollars = v => v.toFixed(2).replace(".",",")+" $";
 // ---------- Enregistrement des fiches dans le navigateur ----------
 let base = null;
 const ouvrirBase = () => new Promise((ok,ko) => {
-  const r = indexedDB.open("generateur-images",1);
-  r.onupgradeneeded = () => r.result.createObjectStore("marques",{keyPath:"id"});
-  r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  const r = indexedDB.open("generateur-images",2);
+  r.onupgradeneeded = () => {
+    for (const nom of ["marques","images","travaux"]) if (!r.result.objectStoreNames.contains(nom)) r.result.createObjectStore(nom,{keyPath:"id"});
+  };
+  r.onblocked = () => ko(new Error("ferme les autres onglets de cette page, puis recharge"));
+  r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => ko(r.error);
 });
-const requete = (mode, f) => new Promise((ok,ko) => {
-  const t = base.transaction("marques",mode), r = f(t.objectStore("marques"));
+const requete = (acces, f, nom = "marques") => new Promise((ok,ko) => {
+  if (!base) return ko(new Error("stockage indisponible"));
+  const t = base.transaction(nom,acces), r = f(t.objectStore(nom));
   t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => ko(t.error);
 });
 let marques = [], M = null, attente = null;
@@ -321,7 +412,7 @@ function afficherMarques(choix) {
   for (const id of ["exporter","nom","regles","supprMarque","daNouvelle","corrections","tenue"]) $(id).disabled = !M;
   $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? ""; $("tenue").value = M?.tenue ?? "";
   $("fond").replaceChildren(...(M ? [zoneRefs("Fond de studio commun aux vues portées : clique ou glisse une photo ici", M.fond, sauver).noeud] : []));
-  afficherListes(); afficherDas(); photos.length = 0; $("photos").replaceChildren(); ajouterPhoto(); viderSerie(); majChoix(); $("styles").replaceChildren(); majAnalyse();
+  afficherListes(); afficherDas(); afficherGalerie(); photos.length = 0; $("photos").replaceChildren(); remplir(); viderSerie(); majChoix(); $("styles").replaceChildren(); majAnalyse();
 }
 function afficherListes() {
   $("listes").replaceChildren(...(M ? Object.entries(LISTES) : []).map(([type,T]) => {
@@ -332,14 +423,16 @@ function afficherListes() {
       nom.oninput = () => { r.nom = nom.value; sauver(); majChoix(); };
       note.oninput = () => { r.note = note.value; sauver(); };
       const porte = el("input",{type:"checkbox",checked:!!r.porte}); porte.onchange = () => { r.porte = porte.checked; sauver(); };
-      const n = el("div",{className:"carte"}), suppr = deuxClics(el("button",{type:"button",className:"petit",textContent:"Supprimer"}), () => { M[type] = M[type].filter(x => x !== r); n.remove(); sauver(); majChoix(); });
-      n.append(el("div",{className:"tete"}, nom, suppr), note, ...(type === "vues" ? [el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, porte, "Porté par un mannequin")] : []), zoneRefs("Photos : clique ou glisse-les ici", r.images, sauver).noeud);
+      const mini = el("img",{alt:""}), titre = el("span"), majTete = () => { titre.textContent = r.nom||"Sans nom"; mini.hidden = !r.images.length; if (r.images.length) mini.src = r.images[0]; };
+      nom.addEventListener("input", majTete); majTete();
+      const n = el("details",{className:"item",open:!r.nom}), suppr = deuxClics(el("button",{type:"button",className:"petit discret",textContent:"Supprimer"}), () => { M[type] = M[type].filter(x => x !== r); n.remove(); sauver(); majChoix(); });
+      n.append(el("summary",{}, mini, titre), el("div",{}, el("div",{className:"tete"}, nom, suppr), note, ...(type === "vues" ? [el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, porte, "Porté par un mannequin")] : []), zoneRefs("Photos : clique ou glisse-les ici", r.images, () => { majTete(); sauver(); }).noeud));
       return n;
     };
     boite.append(...M[type].map(carte));
     const plus = el("button",{type:"button",className:"petit",textContent:"Ajouter : "+T.un.toLowerCase()});
     plus.onclick = () => { const r = {id:nouvelId(),nom:"",note:"",images:[],...(type === "vues" ? {porte:true} : {})}; M[type].push(r); boite.append(carte(r)); sauver(); majChoix(); };
-    return el("div",{}, el("h3",{textContent:T.titre}), boite, plus);
+    return el("section",{}, el("h2",{textContent:T.titre,style:"margin-bottom:10px"}), boite, plus);
   }));
 }
 function afficherDas(choix) {
@@ -356,7 +449,7 @@ function afficherDa() {
   noter("msgDa", d ? `${d.scenes.length} scène${d.scenes.length>1?"s":""} enregistrée${d.scenes.length>1?"s":""}.` : "Aucune DA choisie.");
 }
 $("marque").onchange = () => { afficherMarques($("marque").value); noter("msgMarque",""); };
-$("da").onchange = afficherDa;
+$("da").onchange = () => { afficherDa(); if (!photos.some(p => p.touche)) remplir(); };
 $("nom").oninput = () => { M.nom = $("nom").value; $("marque").selectedOptions[0].textContent = M.nom||"Sans nom"; sauver(); };
 $("regles").oninput = () => { M.regles = $("regles").value; sauver(); };
 $("corrections").oninput = () => { M.corrections = $("corrections").value; sauver(); };
@@ -365,7 +458,7 @@ $("daNom").oninput = () => { const d = daCourante(); d.nom = $("daNom").value; $
 $("daAmbiance").oninput = () => { daCourante().ambiance = $("daAmbiance").value; sauver(); };
 $("nouvelleMarque").onclick = () => {
   const m = ficheVide("Nouvelle marque"); marques.push(m); afficherMarques(m.id); sauver();
-  $("fiche").open = true; $("nom").focus(); $("nom").select();
+  choisirMode("marque"); $("nom").focus(); $("nom").select();
 };
 deuxClics($("supprMarque"), async () => {
   const id = M.id; if (attente) { clearTimeout(attente.t); attente = null; }
@@ -412,10 +505,12 @@ const lignes = [], cochees = new Set(["v-packshot","v-porte"]);
 let mode = "serie";
 function choisirMode(m) {
   mode = m; document.body.dataset.mode = m; garder("mode", m);
-  $("modeSerie").setAttribute("aria-pressed", m === "serie"); $("modeEdito").setAttribute("aria-pressed", m === "edito"); maj();
+  for (const [id,x] of [["modeSerie","serie"],["modeEdito","edito"],["modeMarque","marque"]]) $(id).setAttribute("aria-pressed", m === x);
+  maj();
 }
 $("modeSerie").onclick = () => choisirMode("serie");
 $("modeEdito").onclick = () => choisirMode("edito");
+$("modeMarque").onclick = () => choisirMode("marque");
 function afficherVues() {
   $("vues").replaceChildren(...(M?.vues ?? []).map(v => {
     const c = el("input",{type:"checkbox",checked:cochees.has(v.id)});
@@ -482,16 +577,18 @@ function ajouterPhoto(s = {}) {
   for (const [t,T] of Object.entries(TYPES)) { p[t] = el("select"); remplirChoix(p[t], t, s[t]??""); grille.append(el("label",{}, T.un+" ", p[t])); }
   grille.append(el("label",{}, "Couleur ou matière ", p.couleur));
   const zone = zoneRefs("Autres références pour cette photo : clique ou glisse-les ici"); p.refs = zone.refs;
-  const suppr = el("button",{type:"button",className:"petit",textContent:"Supprimer"});
+  const suppr = el("button",{type:"button",className:"petit discret",textContent:"Supprimer"});
   p.noeud = el("div",{className:"carte"}, el("div",{className:"tete"}, p.titre, suppr), p.texte, grille, zone.noeud);
   suppr.onclick = () => { photos.splice(photos.indexOf(p),1); p.noeud.remove(); maj(); };
-  p.texte.oninput = maj; photos.push(p); $("photos").append(p.noeud); maj();
+  p.texte.oninput = maj; p.noeud.addEventListener("input", () => { p.touche = true; }); photos.push(p); $("photos").append(p.noeud); maj();
 }
 $("ajouter").onclick = () => ajouterPhoto();
-$("remplir").onclick = () => {
-  photos.length = 0; $("photos").replaceChildren(); daCourante().scenes.forEach(ajouterPhoto);
-  $("photos").scrollIntoView({behavior:"smooth",block:"center"});
-};
+function remplir() {
+  const scenes = daCourante()?.scenes ?? [];
+  photos.length = 0; $("photos").replaceChildren();
+  if (scenes.length) scenes.forEach(x => ajouterPhoto(x)); else ajouterPhoto();
+}
+$("remplir").onclick = remplir;
 const remplies = () => photos.filter(p => p.texte.value.trim());
 
 function composer(p, suite) {
@@ -682,7 +779,7 @@ $("analyser").onclick = async () => {
       b.onclick = () => {
         const d = {id:nouvelId(), nom:x.nom, images:[], scenes:x.scenes, ambiance:Object.entries(CHAMPS).filter(([k]) => x.champs[k]).map(([k,t]) => `${t} : ${x.champs[k]}`).join("\n")};
         marque.das.push(d); afficherDas(d.id); sauver(); b.disabled = true; b.textContent = "DA créée";
-        $("blocDa").open = true; $("remplir").click(); $("blocDa").scrollIntoView({behavior:"smooth"});
+        $("blocDa").open = true; remplir(); $("blocDa").scrollIntoView({behavior:"smooth"});
         noter("msgDa", `DA créée avec ${d.scenes.length} scènes, déjà remplies plus bas. Relis l'ambiance et corrige-la avant de générer.`);
       };
       return el("div",{className:"carte style"}, el("h3",{textContent:x.nom,style:"margin:0"}),
@@ -694,73 +791,166 @@ $("analyser").onclick = async () => {
   $("analyser").disabled = false;
 };
 
+// ---------- Galerie : photos gardées dans le navigateur ----------
+// Une photo : {id, marque, lot, ordre, date, titre, da, nom, fav, parent, blob} dans "images",
+// et ses réglages {id, job} dans "travaux", lus seulement quand on la corrige.
+const galerie = []; let favorites = false, ouverte = null, original = false;
+const quand = t => new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const visibles = () => galerie.filter(x => x.marque === (M?.id ?? "") && (!favorites || x.fav)).sort((a,b) => b.lot-a.lot || a.ordre-b.ordre);
+const adresse = x => x.url ??= URL.createObjectURL(x.blob);
+const fichier = x => x.nom+(x.blob.type.includes("jpeg") ? ".jpg" : x.blob.type.includes("webp") ? ".webp" : ".png");
+const telecharger = x => el("a",{href:adresse(x),download:fichier(x)}).click();
+const enregistrer = x => { const {id,marque,lot,ordre,date,titre,da,nom,fav,parent,blob} = x; return requete("readwrite", s => s.put({id,marque,lot,ordre,date,titre,da,nom,fav,parent,blob}), "images"); };
+async function effacer(x) {
+  galerie.splice(galerie.indexOf(x),1); if (x.url) URL.revokeObjectURL(x.url);
+  if (x.etat === "fini") for (const nom of ["images","travaux"]) await requete("readwrite", s => s.delete(x.id), nom).catch(() => {});
+}
+function basculerFav(x) { x.fav = !x.fav; enregistrer(x).catch(() => {}); dessinerCarte(x); if (favorites) afficherGalerie(); }
+function dessinerCarte(x) {
+  x.carte ??= el("div");
+  x.carte.className = "res "+(x.etat === "encours" ? "encours" : "");
+  const cadre = el("div",{className:"cadre"}), legende = el("div",{className:"legende",title:x.titre}, x.titre, el("small",{textContent:[x.da, x.etat === "fini" ? quand(x.date) : ""].filter(Boolean).join(" · ")}));
+  x.carte.replaceChildren(cadre, legende);
+  if (x.etat === "fini") {
+    const voir = el("button",{type:"button"}, el("img",{src:adresse(x),alt:x.titre,loading:"lazy"})); voir.setAttribute("aria-label","Agrandir "+x.titre); voir.onclick = () => ouvrirVue(x);
+    const fav = el("button",{type:"button",className:"etoile",textContent:x.fav ? "★" : "☆"}); fav.setAttribute("aria-label","Favorite"); fav.setAttribute("aria-pressed",!!x.fav); fav.onclick = () => basculerFav(x);
+    cadre.append(voir, fav);
+    if (x.job?.suite?.length && !x.job.auto && !x.job.lancee) x.carte.append(el("div",{className:"rang"}, boutonSuite(x)));
+  } else cadre.append(el("div",{className:"texte"+(x.etat === "erreur" ? " erreur" : ""),textContent:{attente:"En attente",encours:"En cours…",annulee:"Annulée"}[x.etat] ?? x.message}));
+  if (x.etat === "erreur" || x.etat === "annulee") {
+    const re = el("button",{type:"button",className:"petit",textContent:"Réessayer"}), ok = el("button",{type:"button",className:"petit discret",textContent:"Retirer"});
+    re.onclick = () => { const cle = cleOuRien(); if (!cle) return; galerie.splice(galerie.indexOf(x),1); empiler([{...x.job, cle}]); };
+    ok.onclick = () => { effacer(x); afficherGalerie(); };
+    x.carte.append(el("div",{className:"rang"}, re, ok));
+  }
+}
+function afficherGalerie() {
+  const v = visibles(); v.forEach(x => x.carte || dessinerCarte(x));
+  $("resultats").replaceChildren(...v.map(x => x.carte));
+  $("videGalerie").hidden = !!v.length;
+  $("videGalerie").textContent = favorites ? "Aucune favorite. Touche l'étoile d'une photo pour la garder ici." : "Tes photos apparaîtront ici. Elles restent dans ce navigateur, même si tu fermes la page.";
+  $("menage").disabled = !galerie.some(x => x.marque === M?.id && x.etat === "fini" && !x.fav);
+}
+function filtrer(f) { favorites = f; $("filtreToutes").setAttribute("aria-pressed",!f); $("filtreFavorites").setAttribute("aria-pressed",f); afficherGalerie(); }
+$("filtreToutes").onclick = () => filtrer(false);
+$("filtreFavorites").onclick = () => filtrer(true);
+deuxClics($("menage"), async () => { for (const x of galerie.filter(x => x.marque === M?.id && x.etat === "fini" && !x.fav)) await effacer(x); afficherGalerie(); });
+
+// ---------- Photo agrandie et corrections ----------
+const enDataUrl = blob => new Promise((ok,ko) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => ko(l.error); l.readAsDataURL(blob); });
+async function lireJob(x) { return x.job ??= (await requete("readonly", s => s.get(x.id), "travaux").catch(() => null))?.job ?? null; }
+function boutonSuite(x) {
+  const j = x.job, nb = j.suite.length, b = el("button",{type:"button",className:"principal petit"});
+  b.textContent = `${j.auto || j.lancee ? "Refaire les autres d'après cette photo" : "Valider et lancer les autres"} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
+  b.onclick = async () => {
+    const cle = cleOuRien(); if (!cle) return;
+    b.disabled = true; const refaire = j.auto || j.lancee; j.lancee = true;
+    lancerSuite(x, await enDataUrl(x.blob), cle, refaire); garderJob(x); dessinerCarte(x); if ($("vue").open) $("vue").close();
+  };
+  return b;
+}
+async function ouvrirVue(x) {
+  ouverte = x; original = false;
+  const v = visibles().filter(y => y.etat === "fini"), i = v.indexOf(x), parent = galerie.find(y => y.id === x.parent && y.etat === "fini");
+  $("vueImg").src = adresse(x); $("vueImg").alt = x.titre; $("vueTitre").textContent = x.titre;
+  $("vueInfos").textContent = [x.da, quand(x.date)].filter(Boolean).join(" · ");
+  $("vueFav").textContent = x.fav ? "★ Favorite" : "☆ Favorite"; $("vueOriginal").hidden = !parent; $("vueOriginal").textContent = "Voir l'original";
+  $("avant").disabled = i <= 0; $("apres").disabled = i < 0 || i >= v.length-1;
+  $("avant").onclick = () => ouvrirVue(v[i-1]); $("apres").onclick = () => ouvrirVue(v[i+1]);
+  $("vueOriginal").onclick = () => { original = !original; $("vueImg").src = adresse(original ? parent : x); $("vueOriginal").textContent = original ? "Voir la correction" : "Voir l'original"; };
+  $("vueQuoi").value = ""; noter("vueMsg",""); $("vueSuite").replaceChildren(); $("vuePuces").replaceChildren(...(M?.corrections ?? "").split("\n").map(t => t.trim()).filter(Boolean).map(t => {
+    const b = el("button",{type:"button",className:"puce",textContent:t}), q = $("vueQuoi");
+    b.onclick = () => { q.value = q.value.trim() ? q.value.trim()+". "+t : t; }; return b;
+  }));
+  $("vueCorriger").disabled = true; $("vueCorriger").textContent = "Corriger";
+  if (!$("vue").open) $("vue").showModal();
+  const j = await lireJob(x); if (ouverte !== x) return;
+  if (!j) return noter("vueMsg","Les réglages de cette photo n'ont pas été gardés : elle ne peut pas être corrigée ici.", true);
+  $("vueCorriger").disabled = false; $("vueCorriger").textContent = `Corriger (environ ${dollars(prix(j.modele,j.taille))})`;
+  if (j.suite?.length) $("vueSuite").replaceChildren(boutonSuite(x));
+}
+$("vueCorriger").onclick = async () => {
+  const x = ouverte, demande = $("vueQuoi").value.trim(); if (!demande) return $("vueQuoi").focus();
+  const cle = cleOuRien(); if (!cle) return;
+  const j = await lireJob(x), n = galerie.filter(y => y.parent === x.id).length+1;
+  empiler([{...j, cle, auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
+    images:[await enDataUrl(x.blob), ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. Les images suivantes sont les références d'origine, à respecter.\n\nÀ corriger, et rien d'autre :\n"+demande+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
+  $("vue").close(); filtrer(false); $("blocResultats").scrollTo({top:0,behavior:"smooth"});
+};
+$("vueFav").onclick = () => { basculerFav(ouverte); $("vueFav").textContent = ouverte.fav ? "★ Favorite" : "☆ Favorite"; };
+$("vueTel").onclick = () => telecharger(ouverte);
+$("fermerVue").onclick = () => $("vue").close();
+deuxClics($("vueSuppr"), async () => { await effacer(ouverte); $("vue").close(); afficherGalerie(); });
+for (const id of ["vue","blocCle"]) $(id).addEventListener("click", e => { if (e.target === $(id)) $(id).close(); });
+$("vue").addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  if (e.key === "ArrowLeft" && !$("avant").disabled) $("avant").click();
+  if (e.key === "ArrowRight" && !$("apres").disabled) $("apres").click();
+});
+
 // ---------- File d'attente ----------
 const file = []; let actifs = 0, arret = null, stats = {total:0,finies:0,ok:0};
 const prix = (modele,taille) => MODELES[modele].prix[taille];
 function maj() {
   photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
-  const n = (mode === "serie" ? pretes().length * vuesChoisies().length : remplies().length) * +$("versions").value;
-  $("lancer").disabled = !n;
-  if (!arret) $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${dollars(n*prix($("modele").value,$("taille").value))}` : mode === "edito" ? "Décris au moins une photo" : pretes().length ? "Coche au moins une vue" : "Dépose au moins une photo de produit";
+  const n = (mode === "serie" ? pretes().length * vuesChoisies().length : mode === "edito" ? remplies().length : 0) * +$("versions").value;
+  $("lancer").disabled = !n; $("validerEdito").disabled = !$("chaine").checked;
+  $("resumeReglages").textContent = [MODELES[$("modele").value]?.nom, $("format").value, $("taille").value, $("versions").value+" version"+($("versions").value > 1 ? "s" : "")].join(", ");
+  if (!arret) $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${dollars(n*prix($("modele").value,$("taille").value))}`
+    : mode === "marque" ? "Tout s'enregistre au fur et à mesure" : mode === "edito" ? "Décris au moins une photo" : pretes().length ? "Coche au moins une vue" : "Dépose au moins une photo de produit";
 }
 const refuser = t => { $("total").textContent = t; };
 function cleOuRien() {
   const cle = $("cle").value.trim();
-  if (!cle) { refuser("Colle d'abord ta clé Google en haut."); $("blocCle").open = true; $("cle").focus(); }
+  if (!cle) { noter("resTest","Colle d'abord ta clé Google.", true); if (!$("blocCle").open) $("blocCle").showModal(); $("cle").focus(); }
   return cle;
 }
 function empiler(jobs) {
   if (!arret) { arret = new AbortController(); stats = {total:0,finies:0,ok:0}; }
-  $("stop").hidden = false; $("blocResultats").hidden = false;
-  stats.total += jobs.length;
-  for (const j of [...jobs].reverse()) { j.carte = el("div",{className:"res",textContent:j.titre+" : en attente"}); if (j.apres) j.apres.before(j.carte); else if (j.derriere) j.derriere.after(j.carte); else $("resultats").prepend(j.carte); }
-  file.push(...jobs); etat();
+  $("stop").hidden = false; stats.total += jobs.length;
+  for (const j of jobs) {
+    const x = {id:nouvelId(), marque:M?.id ?? "", lot:j.lot, ordre:j.ordre, titre:j.titre, da:j.da ?? "", nom:j.nom, parent:j.parent ?? "", fav:false, etat:"attente", job:j};
+    dessinerCarte(x); galerie.push(x); file.push(x);
+  }
+  afficherGalerie(); etat();
   while (actifs < EN_PARALLELE && file.length) { actifs++; travailler(); }
 }
-// Les autres vues portées partent avec la photo de référence jointe
-function lancerSuite(j, source) {
-  empiler(j.suite.map(x => { const images = [...x.refs, source]; return {...x, cle:j.cle, images, refs:images, derriere:j.carte, nom:x.nom+(j.suffixe ?? "")}; }));
+// Les autres photos de la série partent avec la photo de référence jointe
+function lancerSuite(x, source, cle, refaire) {
+  const j = x.job, lot = refaire ? Date.now() : x.lot;
+  empiler(j.suite.map(y => { const images = [...y.refs, source]; return {...y, cle, images, refs:images, lot, ordre:x.parent && !refaire ? y.ordre+x.ordre+1 : y.ordre, nom:y.nom+(j.suffixe ?? "")}; }));
 }
-const etat = () => { $("total").textContent = `${stats.finies} sur ${stats.total} terminée${stats.finies>1?"s":""}`; };
+function etat() {
+  $("total").textContent = `${stats.finies} sur ${stats.total} terminée${stats.finies>1?"s":""}`;
+  $("avance").hidden = false; $("avance").firstElementChild.style.width = Math.max(4, 100*stats.finies/stats.total)+"%";
+  document.title = `(${stats.finies}/${stats.total}) Studio`;
+}
 async function travailler() {
-  for (let j; j = file.shift();) {
-    if (arret.signal.aborted) j.carte.textContent = j.titre+" : annulée";
+  for (let x; x = file.shift();) {
+    if (arret.signal.aborted) { x.etat = "annulee"; dessinerCarte(x); }
     else {
-      j.carte.textContent = j.titre+" : en cours…";
-      try { montrer(j, await appeler(j, j.cle, arret.signal)); stats.ok++; }
-      catch (e) { j.carte.replaceChildren(el("span",{className:"erreur",textContent:j.titre+" : "+e.message})); }
+      x.etat = "encours"; dessinerCarte(x);
+      try { await montrer(x, await appeler(x.job, x.job.cle, arret.signal)); stats.ok++; }
+      catch (e) { x.etat = "erreur"; x.message = e.message; dessinerCarte(x); }
     }
     stats.finies++; etat();
   }
-  if (--actifs === 0) { arret = null; $("stop").hidden = true; maj(); $("total").textContent = `Terminé : ${stats.ok} image${stats.ok>1?"s":""} sur ${stats.total}`; }
+  if (--actifs === 0) {
+    arret = null; $("stop").hidden = true; $("avance").hidden = true; document.title = "Studio"; maj();
+    $("total").textContent = `Terminé : ${stats.ok} image${stats.ok>1?"s":""} sur ${stats.total}`;
+  }
 }
-function montrer(j, img) {
-  const mime = img.mime_type || "image/png", octets = Uint8Array.from(atob(img.data), c => c.charCodeAt(0));
-  const url = URL.createObjectURL(new Blob([octets],{type:mime})), source = `data:${mime};base64,${img.data}`;
-  const lien = el("a",{href:url,download:j.nom+(mime.includes("jpeg")?".jpg":mime.includes("webp")?".webp":".png"),textContent:"Télécharger à nouveau"});
-  const quoi = el("textarea",{placeholder:"Ex. : jambe plus large, enlève le revers"}); quoi.setAttribute("aria-label","Correction pour "+j.titre);
-  const bouton = el("button",{type:"button",className:"petit",textContent:`Corriger (environ ${dollars(prix(j.modele,j.taille))})`});
-  const puces = (M?.corrections ?? "").split("\n").map(t => t.trim()).filter(Boolean).map(t => {
-    const b = el("button",{type:"button",className:"puce",textContent:t});
-    b.onclick = () => { quoi.value = quoi.value.trim() ? quoi.value.trim()+". "+t : t; }; return b;
-  });
-  let n = 0;
-  bouton.onclick = () => {
-    const demande = quoi.value.trim(); if (!demande) return quoi.focus();
-    const cle = cleOuRien(); if (!cle) return;
-    n++;
-    empiler([{...j, cle, auto:false, suffixe:`${j.suffixe ?? ""}_c${n}`, apres:j.carte, derriere:null, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
-      images:[source, ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. Les images suivantes sont les références d'origine, à respecter.\n\nÀ corriger, et rien d'autre :\n"+demande+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
-  };
-  j.carte.replaceChildren(el("img",{src:url,alt:j.titre}), j.titre, el("br"), lien, el("div",{className:"rang",style:"gap:5px;margin-top:8px"}, ...puces), quoi, el("div",{className:"rang"}, bouton));
-  lien.click();
-  if (!j.suite?.length) return;
-  const nb = j.suite.length, b = el("button",{type:"button",className:"principal petit"});
-  const libelle = t => `${t} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
-  b.textContent = libelle(j.auto ? "Refaire les autres d'après cette photo" : "Valider et lancer les autres");
-  b.onclick = () => { b.disabled = true; setTimeout(() => { b.disabled = false; b.textContent = libelle("Refaire les autres d'après cette photo"); }, 5000); lancerSuite(j, source); };
-  j.carte.append(el("div",{className:"rang"}, b));
-  if (j.auto) lancerSuite(j, source);
+// La clé Google n'est jamais enregistrée avec les photos
+const sansCle = ({cle, images, ...j}) => ({...j, ...(j.suite ? {suite:j.suite.map(sansCle)} : {})});
+const garderJob = x => requete("readwrite", s => s.put({id:x.id, job:sansCle(x.job)}), "travaux").catch(() => {});
+async function montrer(x, img) {
+  const mime = /^image\/(png|jpeg|webp)$/.test(img.mime_type) ? img.mime_type : "image/png", cle = x.job.cle;
+  x.blob = new Blob([Uint8Array.from(atob(img.data), c => c.charCodeAt(0))],{type:mime}); x.date = Date.now(); x.etat = "fini";
+  if ($("autoTel").checked) telecharger(x);
+  try { await enregistrer(x); await garderJob(x); }
+  catch (e) { telecharger(x); noter("msgMarque","La galerie n'a pas pu garder une photo, elle a été téléchargée. Efface des photos pour faire de la place. Détail : "+e.message, true); }
+  dessinerCarte(x); afficherGalerie();
+  if (x.job.suite?.length && x.job.auto) lancerSuite(x, `data:${mime};base64,${img.data}`, cle);
 }
 let confirme = 0;
 $("lancer").onclick = () => {
@@ -797,13 +987,16 @@ $("lancer").onclick = () => {
     const suite = $("chaine").checked && !!tetes[1], num = photos.indexOf(p)+1, c = composer(p, suite), nbRefs = c.images.length + (suite ? 1 : 0);
     if (nbRefs > MAX_REFS) return refuser(`Photo ${num} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
     for (let v = 1; v <= +$("versions").value; v++) {
-      const job = {...reglages, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`, texte:c.texte, images:c.images, refs:c.images};
+      const job = {...reglages, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}${+$("versions").value > 1 ? ", version "+v : ""}`, texte:c.texte, images:c.images, refs:c.images};
       if (suite) tetes[v].suite.push(job);
       else { tetes[v] ??= job; if ($("chaine").checked) { job.suite = []; job.auto = !$("validerEdito").checked; } jobs.push(job); }
     }
    }
   }
-  empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth"});
+  // Même ordre dans la galerie que dans le formulaire, suites comprises
+  const depart = Date.now(); let ordre = 0;
+  for (const j of jobs) for (const x of [j, ...(j.suite ?? [])]) { x.lot = depart; x.ordre = ordre++; x.da = mode === "edito" ? daCourante()?.nom ?? "" : ""; }
+  filtrer(false); empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
 };
 $("stop").onclick = () => arret?.abort();
 $("tester").onclick = async () => {
@@ -816,18 +1009,25 @@ $("tester").onclick = async () => {
 for (const [id,m] of Object.entries(MODELES)) $("modele").append(el("option",{value:id,textContent:m.nom}));
 for (const t of ["1K","2K","4K"]) $("taille").append(el("option",{textContent:t}));
 $("taille").value = "2K";
-for (const id of ["modele","taille","versions"]) $(id).onchange = maj;
-for (const [id,defaut] of [["valider","0"],["validerEdito","0"],["chaine","1"]]) {
-  $(id).checked = (lire(id) ?? defaut) === "1"; $(id).onchange = () => garder(id, $(id).checked ? "1" : "0");
+for (const id of ["modele","format","taille","versions"]) $(id).onchange = maj;
+for (const [id,defaut] of [["valider","0"],["validerEdito","0"],["chaine","1"],["autoTel","1"]]) {
+  $(id).checked = (lire(id) ?? defaut) === "1"; $(id).onchange = () => { garder(id, $(id).checked ? "1" : "0"); maj(); };
 }
-$("cle").value = lire("cle") ?? ""; $("blocCle").open = !$("cle").value;
+$("cle").value = lire("cle") ?? "";
+$("ouvrirCle").onclick = () => $("blocCle").showModal();
+$("fermerCle").onclick = () => $("blocCle").close();
 $("cle").oninput = () => garder("cle", $("cle").value.trim());
 (async () => {
   try {
     base = await ouvrirBase(); marques = (await requete("readonly", s => s.getAll())).map(completer);
     navigator.storage?.persist?.();
   } catch (e) { noter("msgMarque","Ce navigateur ne permet pas d'enregistrer les fiches. Sauvegarde-les en fichier. Détail : "+e.message, true); }
-  afficherMarques(lire("marque")); choisirMode(lire("mode") === "edito" ? "edito" : "serie");
+  const voulu = lire("mode"); afficherMarques(lire("marque"));
+  choisirMode(!marques.length ? "marque" : voulu === "edito" ? "edito" : "serie");
+  if (!marques.length) noter("msgMarque","Commence ici : crée ta marque, ou importe une fiche.");
+  try { galerie.push(...(await requete("readonly", s => s.getAll(), "images")).map(x => ({...x, etat:"fini"}))); } catch {}
+  afficherGalerie();
+  if (!$("cle").value) $("blocCle").showModal();
 })();
 </script>
 </body>
