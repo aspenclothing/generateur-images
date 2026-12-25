@@ -109,6 +109,10 @@ body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([
 .dossier strong{display:block;margin:8px 2px 0;font-size:14px;overflow-wrap:anywhere}.dossier small{display:block;margin:0 2px;color:var(--gris);font-weight:400}
 .planche{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:3px;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#dfe0e4;box-shadow:var(--ombre)}
 .planche img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;min-height:0;display:block}.planche.n1{grid-template-columns:1fr}.planche.n3 img:first-child{grid-row:span 2}
+.ecrans{margin-right:auto}.ecrans button{padding:7px 16px}
+#blocResultats[data-ecran=seance] :is(#chercher,.tri,#menage,#toutTelecharger){display:none}
+#blocResultats[data-ecran=seance] #resultats{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+#blocResultats[data-ecran=seance] .vide{padding-top:26vh;color:#8d9099}
 .jour{grid-column:1/-1;margin:6px 0 -4px;font-size:14px;color:var(--gris)}
 #chercher{margin:0;width:230px}
 .bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--carte);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--ombre)}.bandeau span{margin-right:auto;font-weight:600}.bandeau[hidden],.retour[hidden]{display:none}
@@ -150,7 +154,7 @@ html,body{height:auto}
 .onglets{margin:14px 14px 0}.onglets button{padding:9px 4px;font-size:14px}#allerPhotos:not([hidden]){display:inline-flex}.haut{padding:10px 14px}.haut{gap:8px}.haut h1{display:none}.haut label{font-size:0;gap:0;margin:0 auto 0 0}.haut select{width:150px;font-size:15px}.haut button{white-space:nowrap}
 .barre{position:sticky;bottom:0;z-index:2;padding:10px 14px}
 #resultats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.teteGalerie h2,#chercher{width:100%}.teteGalerie .filtres{flex:1}.filtres button{padding:9px 8px}
+#chercher,.teteGalerie .tri{width:100%}.ecrans{flex:1}#blocResultats[data-ecran=seance] .vide{padding:40px 20px}#blocResultats[data-ecran=seance] #resultats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.filtres button{padding:9px 8px}
 #vue[open]{display:block;overflow-y:auto}.vueImage img{max-height:70vh}
 }
 </style>
@@ -309,11 +313,12 @@ html,body{height:auto}
 </div>
 </main>
 
-<aside class="droite" id="blocResultats" aria-label="Galerie">
+<aside class="droite" id="blocResultats" data-ecran="seance" aria-label="Galerie">
 <div class="teteGalerie">
-<h2>Galerie</h2>
+<div class="filtres ecrans" role="group" aria-label="Que montrer à droite ?"><button id="voirSeance" aria-pressed="true">En cours</button><button id="voirGalerie" aria-pressed="false">Galerie</button></div>
+<button id="viderSeance" class="petit discret" hidden>Vider l'écran</button>
 <input id="chercher" type="search" aria-label="Chercher dans la galerie" placeholder="Chercher : bordeaux, Nocturne…">
-<div class="filtres" role="group" aria-label="Filtrer"><button id="filtreToutes" aria-pressed="true">Toutes</button><button id="filtreDossiers" aria-pressed="false">Dossiers</button><button id="filtreFavorites" aria-pressed="false">Favorites</button><button id="filtreRevoir" aria-pressed="false">À revoir</button></div>
+<div class="filtres tri" role="group" aria-label="Filtrer"><button id="filtreToutes" aria-pressed="true">Toutes</button><button id="filtreDossiers" aria-pressed="false">Dossiers</button><button id="filtreFavorites" aria-pressed="false">Favorites</button><button id="filtreRevoir" aria-pressed="false">À revoir</button></div>
 <button id="toutTelecharger" class="petit" hidden></button>
 <button id="menage" class="petit discret">Effacer les non favorites</button>
 </div>
@@ -1270,7 +1275,8 @@ function montrerControle(x, garderTexte) {
 // ---------- Galerie : photos gardées dans le navigateur ----------
 // Une photo : {id, marque, lot, ordre, date, titre, da, nom, fav, parent, blob} dans "images",
 // et ses réglages {id, job} dans "travaux", lus seulement quand on la corrige.
-const galerie = []; let filtre = "", dossier = null, ouverte = null, original = false;
+const galerie = []; // « seance » : seulement ce qui vient d'être lancé. La page s'ouvre dessus, vide
+let filtre = "seance", rayon = "dossiers", dossier = null, ouverte = null, original = false;
 const quand = t => new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 // Un dossier = un produit + Studio ou Édito. Il se remplit seul ; le nom se corrige à la main
 const nomCourt = t => t.replace(/ de laine(?= |$)/i,"").replace(/ unie?s?$/i,"");
@@ -1294,7 +1300,7 @@ async function classerAnciennes() {
     }
     if (galerie.includes(x)) { await enregistrer(x).catch(() => {}); n++; }
   }
-  if (n && filtre === "dossiers") afficherGalerie();
+  if (n && filtre !== "seance") afficherGalerie();
 }
 function carteDossier(c, l) {
   const tri = [...l].sort((a,b) => !!b.fav-!!a.fav || b.lot-a.lot || a.ordre-b.ordre), b = el("button",{type:"button",className:"dossier"},
@@ -1304,7 +1310,7 @@ function carteDossier(c, l) {
 }
 const plat = t => (t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const trouvee = x => { const q = plat($("chercher").value).split(/\s+/).filter(Boolean); if (!q.length) return true; const t = plat([x.titre,x.da,x.nom,x.produit,x.genre].join(" ")); return q.every(m => t.includes(m)); };
-const visibles = () => galerie.filter(x => x.marque === (M?.id ?? "") && (!filtre || (filtre === "fav" ? x.fav : filtre === "revoir" ? aRevoir(x) : !dossier || cleDossier(x) === dossier)) && trouvee(x)).sort((a,b) => b.lot-a.lot || a.ordre-b.ordre);
+const visibles = () => galerie.filter(x => x.marque === (M?.id ?? "") && (!filtre || (filtre === "seance" ? x.seance : filtre === "fav" ? x.fav : filtre === "revoir" ? aRevoir(x) : !dossier || cleDossier(x) === dossier)) && trouvee(x)).sort((a,b) => b.lot-a.lot || a.ordre-b.ordre);
 // La galerie montre des miniatures : une photo 2K met 0,1 s à s'ouvrir, une miniature presque rien
 const adresseMini = x => x.mini ? x.urlMini ??= URL.createObjectURL(x.mini) : adresse(x);
 async function faireMini(x) {
@@ -1365,11 +1371,11 @@ function afficherGalerie() {
   const enDossiers = filtre === "dossiers" && !dossier; $("resultats").classList.toggle("dossiers", enDossiers);
   let jour = ""; const noeuds = [], liste = enDossiers ? dossiers() : [];
   if (enDossiers) { $("resultats").replaceChildren(...liste.map(([c,l]) => carteDossier(c,l))); $("allerPhotos").hidden = !galerie.length; $("videGalerie").hidden = !!liste.length; $("videGalerie").textContent = "Aucun dossier. Chaque produit photographié aura le sien."; return majGalerie(); }
-  for (const x of v) { const j = nomJour(x.lot); if (j !== jour) noeuds.push(el("h3",{className:"jour",textContent:jour = j})); noeuds.push(x.carte); }
+  for (const x of v) { const j = nomJour(x.lot); if (filtre !== "seance" && j !== jour) noeuds.push(el("h3",{className:"jour",textContent:jour = j})); noeuds.push(x.carte); }
   $("resultats").replaceChildren(...noeuds);
   const cherche = $("chercher").value.trim();
   $("videGalerie").hidden = !!v.length; $("allerPhotos").hidden = !galerie.length;
-  $("videGalerie").textContent = cherche ? `Aucune photo pour « ${cherche} ».` : filtre === "fav" ? "Aucune favorite. Touche l'étoile d'une photo pour la garder ici." : filtre ? "Rien à revoir." : "Tes photos apparaîtront ici. Elles restent dans ce navigateur, même si tu fermes la page.";
+  $("videGalerie").textContent = cherche ? `Aucune photo pour « ${cherche} ».` : filtre === "seance" ? "Tes nouvelles photos apparaîtront ici" : filtre === "fav" ? "Aucune favorite. Touche l'étoile d'une photo pour la garder ici." : filtre ? "Rien à revoir." : "Tes photos apparaîtront ici. Elles restent dans ce navigateur, même si tu fermes la page.";
   majGalerie();
 }
 function nomJour(t) {
@@ -1377,8 +1383,11 @@ function nomJour(t) {
   return n === 0 ? "Aujourd'hui" : n === 1 ? "Hier" : d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).replace(/^./, c => c.toUpperCase());
 }
 // Boutons et compteurs, sans redessiner les photos
-const deMarque = () => galerie.filter(x => x.marque === (M?.id ?? "")), ratees = () => deMarque().filter(x => x.etat === "erreur" || x.etat === "annulee"), nonFavorites = () => deMarque().filter(x => x.etat === "fini" && !x.fav);
+const deMarque = () => galerie.filter(x => x.marque === (M?.id ?? "")), ratees = () => deMarque().filter(x => (x.etat === "erreur" || x.etat === "annulee") && (filtre !== "seance" || x.seance)), nonFavorites = () => deMarque().filter(x => x.etat === "fini" && !x.fav);
 function majGalerie() {
+  const seance = filtre === "seance"; $("blocResultats").dataset.ecran = seance ? "seance" : "galerie"; $("voirSeance").setAttribute("aria-pressed", seance); $("voirGalerie").setAttribute("aria-pressed", !seance);
+  { const n = deMarque().filter(x => x.etat === "fini").length; $("voirGalerie").textContent = "Galerie"+(n ? ` (${n})` : ""); }
+  $("viderSeance").hidden = !seance || !!arret || !visibles().length;
   $("teteDossier").hidden = !(filtre === "dossiers" && dossier);
   if (dossier) { const l = deMarque().filter(x => x.etat === "fini" && cleDossier(x) === dossier), f = l.filter(x => x.fav).length, x = l[0]; if (x) { $("nomDossier").value = x.produit; $("genreDossier").value = x.genre || "Studio"; } $("zipDossier").textContent = f ? `Télécharger ${f > 1 ? `les ${f} favorites` : "la favorite"} (zip)` : `Télécharger les ${l.length} photos (zip)`; $("zipDossier").disabled = !l.length; }
   const l = deMarque(), r = ratees(), fini = visibles().filter(x => x.etat === "fini"), nb = f => { const n = l.filter(f).length; return n ? ` (${n})` : ""; };
@@ -1387,8 +1396,12 @@ function majGalerie() {
   $("toutTelecharger").hidden = !(filtre === "fav" || $("chercher").value.trim()) || !fini.length; $("toutTelecharger").textContent = `Télécharger ces ${fini.length} photos`; if (fini.length === 1) $("toutTelecharger").textContent = "Télécharger cette photo";
   $("ratees").hidden = r.length < 2; $("rateesTexte").textContent = `${r.length} photos non terminées`;
 }
-function filtrer(f) { filtre = f; dossier = null; for (const [id,v] of [["filtreToutes",""],["filtreDossiers","dossiers"],["filtreFavorites","fav"],["filtreRevoir","revoir"]]) $(id).setAttribute("aria-pressed", f === v); afficherGalerie(); }
-function toutMontrer() { $("chercher").value = ""; filtrer(""); }
+function filtrer(f) { filtre = f; if (f === "seance") $("chercher").value = ""; else rayon = f; dossier = null; for (const [id,v] of [["filtreToutes",""],["filtreDossiers","dossiers"],["filtreFavorites","fav"],["filtreRevoir","revoir"]]) $(id).setAttribute("aria-pressed", f === v); afficherGalerie(); }
+function montrerSeance() { filtrer("seance"); }
+// Les photos quittent l'écran, pas la galerie
+function viderSeance() { for (const x of galerie) x.seance = false; }
+$("voirSeance").onclick = montrerSeance; $("voirGalerie").onclick = () => filtrer(rayon);
+$("viderSeance").onclick = () => { viderSeance(); afficherGalerie(); };
 $("allerPhotos").onclick = () => $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
 $("filtreToutes").onclick = () => filtrer("");
 $("filtreFavorites").onclick = () => filtrer("fav");
@@ -1473,7 +1486,7 @@ $("vueCorriger").onclick = async () => {
   const j = await lireJob(x), n = galerie.filter(y => y.parent === x.id).length+1;
   empiler([{...j, cle, marque:x.marque, produit:x.produit, genre:x.genre, brief:j.brief ?? j.texte, demande:[j.demande, demande].filter(Boolean).join("\nPuis : "), auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
     images:[await enDataUrl(x.blob), ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. La couleur, le motif et la matière du vêtement restent ceux de l'image 1, sauf demande contraire.\n\nÀ corriger, nettement et visiblement, et rien d'autre :\n"+demande+rolesDecales(j)+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
-  $("vue").close(); toutMontrer(); $("blocResultats").scrollTo({top:0,behavior:"smooth"});
+  $("vue").close(); montrerSeance(); $("blocResultats").scrollTo({top:0,behavior:"smooth"});
 };
 $("vueFav").onclick = () => { basculerFav(ouverte); $("vueFav").textContent = ouverte.fav ? "★ Favorite" : "☆ Favorite"; };
 $("vueDossier").onchange = () => { const n = $("vueDossier").value.trim(); if (!n || !ouverte) return; ouverte.produit = n; enregistrer(ouverte).catch(() => {}); afficherGalerie(); };
@@ -1541,7 +1554,7 @@ async function reprendre() {
   const vivants = new Set(((await navigator.locks?.query())?.held ?? []).map(l => l.name));
   for (const x of Object.values(lireSuivi())) {
     if (vivants.has("studio-"+x.onglet)) continue;
-    if (galerie.some(y => y.id === x.id)) oublier(x); else galerie.push({...x, fav:false, etat:"erreur", message:"Interrompue : la page s'est fermée avant la fin. Si elle était déjà partie, Google peut l'avoir facturée."});
+    if (galerie.some(y => y.id === x.id)) oublier(x); else galerie.push({...x, fav:false, seance:true, etat:"erreur", message:"Interrompue : la page s'est fermée avant la fin. Si elle était déjà partie, Google peut l'avoir facturée."});
   }
 }
 async function relancer(liste) {
@@ -1549,7 +1562,7 @@ async function relancer(liste) {
   const jobs = []; for (const x of liste) { const j = await lireJob(x); if (j) jobs.push([x,{...j, cle}]); else { x.message = "Ses réglages n'ont pas été gardés. Relance-la depuis le formulaire."; dessinerCarte(x); } }
   const compter = j => 1+(j.auto ? (j.suite ?? []).reduce((n,y) => n+compter(y),0) : 0);
   if (!jobs.length || liste.length > 1 && depasse(jobs.reduce((n,[,j]) => n+compter(j),0), jobs[0][1].modele, jobs[0][1].taille)) return;
-  empiler(jobs.map(([,j]) => j)); jobs.forEach(([x]) => effacer(x)); afficherGalerie();
+  montrerSeance(); empiler(jobs.map(([,j]) => j)); jobs.forEach(([x]) => effacer(x)); afficherGalerie();
 }
 // Sur téléphone, l'écran reste allumé pendant la génération
 let eveil = null;
@@ -1561,7 +1574,7 @@ function empiler(jobs) {
   if (!arret || arret.signal.aborted) arret = new AbortController();
   $("stop").hidden = false; stats.total += jobs.length;
   for (const j of jobs) {
-    const x = {id:nouvelId(), marque:j.marque ?? M?.id ?? "", lot:j.lot, ordre:j.ordre, titre:j.titre, da:j.da ?? "", recadrage:j.recadrage ?? "", nom:j.nom, parent:j.parent ?? "", produit:j.produit, genre:j.genre, fav:false, etat:"attente", job:j};
+    const x = {id:nouvelId(), marque:j.marque ?? M?.id ?? "", lot:j.lot, ordre:j.ordre, titre:j.titre, da:j.da ?? "", recadrage:j.recadrage ?? "", nom:j.nom, parent:j.parent ?? "", produit:j.produit, genre:j.genre, fav:false, seance:true, etat:"attente", job:j};
     j.marque = x.marque; dessinerCarte(x); galerie.push(x); file.push(x); suivre(x);
   }
   afficherGalerie(); etat();
@@ -1585,7 +1598,7 @@ async function travailler() {
     stats.finies++; etat();
   }
   if (--actifs === 0) {
-    arret = null; eveil?.release().catch(() => {}); eveil = null; $("stop").hidden = true; $("avance").hidden = true; document.title = document.hidden ? "✓ Terminé, Studio" : "Studio"; maj();
+    arret = null; eveil?.release().catch(() => {}); eveil = null; $("stop").hidden = true; $("avance").hidden = true; document.title = document.hidden ? "✓ Terminé, Studio" : "Studio"; maj(); majGalerie();
     $("total").textContent = `Terminé : ${stats.ok} image${stats.ok>1?"s":""} sur ${stats.total}${galerie.some(x => x.retenue && !x.job?.lancee && x.marque === M?.id) ? ". Un défaut important est à voir avant de lancer la suite" : ""}`;
   }
 }
@@ -1652,7 +1665,7 @@ $("lancer").onclick = () => {
   const depart = Date.now(); let ordre = 0;
   const tous = l => l.flatMap(j => [j, ...tous(j.suite ?? [])]);
   for (const x of tous(jobs)) { x.lot = depart; x.ordre = ordre++; x.da = mode === "edito" ? daCourante()?.nom ?? "" : ""; }
-  toutMontrer(); empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
+  if (!arret) viderSeance(); montrerSeance(); empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
 };
 $("stop").onclick = () => {
   if (!arret) return; arret.abort();
