@@ -267,6 +267,7 @@ html,body{height:auto}
 <section class="fiche">
 <h2>Vues portées</h2>
 <label class="champ">Tenues, une par ligne : elle change à chaque produit <textarea id="tenue" style="min-height:150px" placeholder="Ex. : chemise blanche rentrée, souliers noirs"></textarea></label>
+<label class="champ">Lumières, une par ligne : elle change à chaque photo <textarea id="lumieres" style="min-height:150px" placeholder="Ex. : fine bande de soleil au sol, à gauche"></textarea></label>
 <div id="fond"></div>
 </section>
 <section class="fiche">
@@ -413,6 +414,7 @@ function completer(m) {
   }
   if (typeof m.corrections !== "string") m.corrections = CORRECTIONS;
   if (typeof m.tenue !== "string") m.tenue = "";
+  if (typeof m.lumieres !== "string") m.lumieres = "";
   if (!Array.isArray(m.fond)) m.fond = [];
   if (!Array.isArray(m.silhouette)) m.silhouette = [];
   if (!Array.isArray(m.gabarits)) m.gabarits = [];
@@ -430,7 +432,7 @@ function nettoyer(f) {
   if (typeof f.corrections === "string") plus.corrections = f.corrections;
   if (Array.isArray(f.recettes)) plus.recettes = f.recettes.map(x => ({...Object.fromEntries(Object.keys(recetteVide).map(k => [k, t(x?.[k])])), id:t(x?.id)||nouvelId(), mode:x?.mode === "edito" ? "edito" : "serie", vues:(Array.isArray(x?.vues) ? x.vues : []).map(t)}));
   if (f.packshotFin === true) plus.packshotFin = true;
-  return completer({...plus, tenue:t(f.tenue), fond:imgs(f.fond), silhouette:imgs(f.silhouette), gabarits:liste(f.gabarits).map((g,i) => ({...g, vue:t(f.gabarits[i]?.vue), mannequin:t(f.gabarits[i]?.mannequin)})), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
+  return completer({...plus, tenue:t(f.tenue), lumieres:t(f.lumieres), fond:imgs(f.fond), silhouette:imgs(f.silhouette), gabarits:liste(f.gabarits).map((g,i) => ({...g, vue:t(f.gabarits[i]?.vue), mannequin:t(f.gabarits[i]?.mannequin)})), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
     das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
       scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))});
 }
@@ -486,8 +488,8 @@ function afficherMarques(choix) {
   if (!marques.length) $("marque").append(el("option",{value:"",textContent:"Aucune marque"}));
   M = marques.find(m => m.id === choix) ?? marques[0] ?? null;
   if (M) { $("marque").value = M.id; garder("marque", M.id); }
-  for (const id of ["exporter","nom","regles","supprMarque","daNouvelle","corrections","tenue"]) $(id).disabled = !M;
-  $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? ""; $("tenue").value = M?.tenue ?? "";
+  for (const id of ["exporter","nom","regles","supprMarque","daNouvelle","corrections","tenue","lumieres"]) $(id).disabled = !M;
+  $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? ""; $("tenue").value = M?.tenue ?? ""; $("lumieres").value = M?.lumieres ?? "";
   $("fond").replaceChildren(...(M ? [zoneRefs("Fond de studio commun aux vues portées : clique ou glisse une photo ici", M.fond, sauver).noeud] : []));
   $("silhouette").replaceChildren(...(M ? [zoneRefs("Silhouette : clique ou glisse une photo en pied ici", M.silhouette, sauver).noeud] : []));
   afficherListes(); afficherDas(); afficherGalerie(); photos.length = 0; $("photos").replaceChildren(); remplir(); viderSerie(); viderChoix(); recette = ""; majChoix(); afficherRecettes(); $("styles").replaceChildren(); majAnalyse();
@@ -533,6 +535,7 @@ $("da").onchange = () => { afficherDa(); if (!photos.some(p => p.touche)) rempli
 $("nom").oninput = () => { M.nom = $("nom").value; $("marque").selectedOptions[0].textContent = M.nom||"Sans nom"; sauver(); };
 $("regles").oninput = () => { M.regles = $("regles").value; sauver(); };
 $("corrections").oninput = () => { M.corrections = $("corrections").value; sauver(); };
+$("lumieres").oninput = () => { M.lumieres = $("lumieres").value; sauver(); };
 $("tenue").oninput = () => { M.tenue = $("tenue").value; sauver(); };
 $("daNom").oninput = () => { const d = daCourante(); d.nom = $("daNom").value; $("da").selectedOptions[0].textContent = d.nom||"Sans nom"; sauver(); };
 $("daAmbiance").oninput = () => { daCourante().ambiance = $("daAmbiance").value; sauver(); };
@@ -799,6 +802,11 @@ function tenueSuivante() {
   const forcee = $("tenueSerie").value.trim(), l = M.tenue.split("\n").map(t => t.trim()).filter(Boolean); if (forcee || !l.length) return forcee;
   const cle = "tenue_"+M.id, n = +lire(cle) || 0; garder(cle, n+1); return l[n % l.length];
 }
+function lumiereSuivante() {
+  const l = M.lumieres.split("\n").map(t => t.trim()).filter(Boolean); if (!l.length) return [];
+  const cle = "lumiere_"+M.id, n = +lire(cle) || 0; garder(cle, n+1);
+  return [`Soleil dans le studio, propre à cette photo : ${l[n % l.length]} Il remplace toute tache ou bande de soleil visible sur les images jointes, qui ne doit pas être recopiée. Le mur, le sol et la lumière générale restent les mêmes, et le soleil ne passe pas sur le pantalon.`];
+}
 const gabaritsDe = v => $("gabaritsOui").checked && v.porte ? M.gabarits.filter(g => g.images.length && g.vue === v.id && (!g.mannequin || g.mannequin === $("mannequinSerie").value)) : [];
 // À chaque photo le gabarit suivant, et on reprend où on en était au lancement d'après
 function gabaritSuivant(v) {
@@ -810,9 +818,10 @@ function composerGabarit(a, v, suite, g) {
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   joindre(g.images.slice(0,1), "la photo de base à retoucher");
   const blocs = ["Retouche de l'image 1. Garder strictement identiques : la personne et son visage, sa pose, ses mains, le cadrage, ses proportions, la hauteur exacte du haut du pantalon sur le corps, la largeur et la longueur des jambes, le tombé et la direction de la lumière.",
-    "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas. Refaire le ceinturage en entier d'après la construction demandée, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, mur et sol, avec sa lumière et une ombre naturelle sous les pieds.` : ""), ...marge($("format").value, $("recadrage").value)];
+    "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas. Refaire le ceinturage en entier d'après la construction demandée, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, mur et sol, avec une ombre naturelle sous les pieds.` : ""), ...marge($("format").value, $("recadrage").value)];
+  blocs.push(...lumiereSuivante());
   decrireArticle(a, joindre, blocs);
-  joindre(M.fond, "le studio. Reprendre exactement son mur, son sol, leur couleur, leur clarté et la lumière du soleil qui s'y pose. Ignorer toute personne, tout vêtement et le cadrage");
+  joindre(M.fond, "le studio. Reprendre exactement son mur, son sol, leur couleur, et leur clarté. Ignorer toute personne, tout vêtement et le cadrage");
   if (suite) roles.push(`Image ${images.length+1} : ce même pantalon, photographié le même jour. Même tissu, même couleur, mêmes détails, même haut, mêmes souliers. Ne copier ni sa pose ni son cadrage.`);
   if (M.regles) blocs.push("Règles :\n"+M.regles);
   blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
@@ -822,7 +831,7 @@ function composerSerie(a, v, suite) {
   const images = [], roles = [], blocs = [v.note, ...marge($("format").value, $("recadrage").value)], tenue = a.tenue ?? "";
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   if (M.regles) blocs.push("Règles à respecter avant tout :\n"+M.regles);
-  if (v.porte) joindre(M.silhouette, ROLE_SILHOUETTE);
+  if (v.porte) { blocs.push(...lumiereSuivante()); joindre(M.silhouette, ROLE_SILHOUETTE); }
   decrireArticle(a, joindre, blocs);
   const qui = v.porte && M.mannequins.find(x => x.id === $("mannequinSerie").value);
   if (qui) { blocs.push(`Mannequin : ${qui.nom}. ${qui.note}`); joindre(qui.images, TYPES.mannequins.consigne); }
