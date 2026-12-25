@@ -157,6 +157,10 @@ body[data-mode=serie] .edito,body[data-mode=edito] .serie{display:none}
 <h2>Photos à générer</h2>
 <div id="photos"></div>
 <button id="ajouter">Ajouter une photo</button>
+<div class="coches" style="margin-top:14px">
+<label class="coche"><input type="checkbox" id="chaine">Garder la série cohérente : la première photo sert de référence aux autres (lieu, lumière, couleurs, grain)</label>
+<label class="coche"><input type="checkbox" id="validerEdito">Valider la première photo avant de lancer les autres</label>
+</div>
 </section>
 
 <section>
@@ -490,7 +494,7 @@ $("remplir").onclick = () => {
 };
 const remplies = () => photos.filter(p => p.texte.value.trim());
 
-function composer(p) {
+function composer(p, suite) {
   const d = daCourante(), images = [], lignes = [], blocs = [p.texte.value.trim()];
   for (const [t,T] of Object.entries(TYPES)) {
     const r = M?.[t].find(x => x.id === p[t].value); if (!r) continue;
@@ -499,6 +503,8 @@ function composer(p) {
   }
   p.refs.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : autre référence pour cette photo.`); });
   (d?.images ?? []).forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ambiance seulement (décor, lumière, couleurs, grain). Ne pas copier la pose ni les vêtements.`); });
+  // La photo de référence est jointe en dernier, au moment du lancement
+  if (suite) lignes.push(`Image ${images.length+1} : la première photo de cette série, prise le même jour. Reprendre exactement le même lieu ou le même studio, la même lumière, le même étalonnage, les mêmes noirs et le même grain. Si le mannequin est le même, garder son visage. Ne copier ni la pose, ni le cadrage, ni les vêtements : ils sont décrits plus haut.`);
   if (p.couleur.value.trim()) blocs.push("Couleur ou matière du vêtement : "+p.couleur.value.trim()+".");
   if (d?.ambiance) blocs.push("Direction artistique, identique sur toute la série :\n"+d.ambiance);
   if (M?.regles) blocs.push("Règles :\n"+M.regles);
@@ -751,8 +757,8 @@ function montrer(j, img) {
   if (!j.suite?.length) return;
   const nb = j.suite.length, b = el("button",{type:"button",className:"principal petit"});
   const libelle = t => `${t} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
-  b.textContent = libelle(j.auto ? "Refaire les autres vues d'après cette photo" : "Valider et lancer les autres vues");
-  b.onclick = () => { b.disabled = true; setTimeout(() => { b.disabled = false; b.textContent = libelle("Refaire les autres vues d'après cette photo"); }, 5000); lancerSuite(j, source); };
+  b.textContent = libelle(j.auto ? "Refaire les autres d'après cette photo" : "Valider et lancer les autres");
+  b.onclick = () => { b.disabled = true; setTimeout(() => { b.disabled = false; b.textContent = libelle("Refaire les autres d'après cette photo"); }, 5000); lancerSuite(j, source); };
   j.carte.append(el("div",{className:"rang"}, b));
   if (j.auto) lancerSuite(j, source);
 }
@@ -785,11 +791,17 @@ $("lancer").onclick = () => {
       return refuser(`${nombre} images, environ ${dollars(cout)}. Clique encore sur Générer pour confirmer.`);
     }
     confirme = 0;
-  } else for (const p of remplies()) {
-    const num = photos.indexOf(p)+1, c = composer(p);
-    if (c.images.length > MAX_REFS) return refuser(`Photo ${num} : ${c.images.length} références, le maximum est ${MAX_REFS}.`);
-    for (let v = 1; v <= +$("versions").value; v++)
-      jobs.push({...reglages, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`, texte:c.texte, images:c.images, refs:c.images});
+  } else {
+   const tetes = {};
+   for (const p of remplies()) {
+    const suite = $("chaine").checked && !!tetes[1], num = photos.indexOf(p)+1, c = composer(p, suite), nbRefs = c.images.length + (suite ? 1 : 0);
+    if (nbRefs > MAX_REFS) return refuser(`Photo ${num} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
+    for (let v = 1; v <= +$("versions").value; v++) {
+      const job = {...reglages, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`, texte:c.texte, images:c.images, refs:c.images};
+      if (suite) tetes[v].suite.push(job);
+      else { tetes[v] ??= job; if ($("chaine").checked) { job.suite = []; job.auto = !$("validerEdito").checked; } jobs.push(job); }
+    }
+   }
   }
   empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth"});
 };
@@ -805,8 +817,9 @@ for (const [id,m] of Object.entries(MODELES)) $("modele").append(el("option",{va
 for (const t of ["1K","2K","4K"]) $("taille").append(el("option",{textContent:t}));
 $("taille").value = "2K";
 for (const id of ["modele","taille","versions"]) $(id).onchange = maj;
-$("valider").checked = lire("valider") === "1";
-$("valider").onchange = () => garder("valider", $("valider").checked ? "1" : "0");
+for (const [id,defaut] of [["valider","0"],["validerEdito","0"],["chaine","1"]]) {
+  $(id).checked = (lire(id) ?? defaut) === "1"; $(id).onchange = () => garder(id, $(id).checked ? "1" : "0");
+}
 $("cle").value = lire("cle") ?? ""; $("blocCle").open = !$("cle").value;
 $("cle").oninput = () => garder("cle", $("cle").value.trim());
 (async () => {
