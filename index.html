@@ -69,6 +69,11 @@ body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([
 .item>summary{padding:8px 12px;font-weight:600;font-size:14px;min-height:50px}
 .item>summary img{width:34px;height:34px;object-fit:cover;border-radius:7px}
 .item>div{padding:0 12px 12px}
+.vueGab{font-size:14px;margin:16px 0 8px}
+.groupe{background:var(--fond);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.groupe>summary{font-weight:600;font-size:14px;min-height:32px}
+.groupe>div{padding-top:8px}
+.groupe .item{background:var(--carte)}
 .coches{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
 .coche{display:flex;align-items:center;gap:8px;background:var(--creux);border-radius:10px;padding:8px 11px;font-weight:500;cursor:pointer}
 .coche input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--encre)}
@@ -191,6 +196,7 @@ html,body{height:auto}
 <div class="grille"><label>Mannequin pour les vues portées <select id="mannequinSerie"></select></label></div>
 <label class="champ">Tenue (facultatif) <input id="tenueSerie" placeholder="Vide : une tenue de la fiche, différente à chaque produit"></label>
 <label class="coche champ" id="ligneGabarits"><input type="checkbox" id="gabaritsOui"><span>Partir des gabarits : taille et jambe exactes, pose différente à chaque produit <span id="nbGabarits"></span></span></label>
+<label class="champ" id="ligneMains">Mains <select id="mainsSerie"><option value="">Toutes les poses</option><option value="hors">Hors des poches</option><option value="une">Une main dans la poche</option><option value="deux">Deux mains dans les poches</option></select></label>
 <label class="coche champ"><input type="checkbox" id="valider">Valider la première photo portée avant de lancer les autres</label>
 </section>
 
@@ -363,6 +369,7 @@ const RECETTES = [
   {id:"r-edito", nom:"Édito", mode:"edito", vues:[], recadrage:""}
 ];
 const recetteVide = {id:"",nom:"",mode:"serie",vues:[],mannequin:"",tenue:"",da:"",format:"2:3",taille:"2K",versions:"1",modele:"",recadrage:""};
+const MAINS = [{id:"hors",nom:"Mains hors des poches"},{id:"une",nom:"Une main dans la poche"},{id:"deux",nom:"Deux mains dans les poches"}];
 const LISTES = {...TYPES, gabarits:{titre:"Gabarits de pose", un:"Gabarit", aide:"Une photo déjà réussie, avec la bonne taille et la bonne jambe. L'IA garde la pose et ne change que le pantalon et la tenue. Chaque pose sert à tous les mannequins : si tu en choisis un autre, la personne change aussi. Mets-en plusieurs : la pose change à chaque produit."}, vues:{titre:"Vues pour les photos produits", un:"Vue"}};
 
 const $ = id => document.getElementById(id);
@@ -432,7 +439,7 @@ function nettoyer(f) {
   if (typeof f.corrections === "string") plus.corrections = f.corrections;
   if (Array.isArray(f.recettes)) plus.recettes = f.recettes.map(x => ({...Object.fromEntries(Object.keys(recetteVide).map(k => [k, t(x?.[k])])), id:t(x?.id)||nouvelId(), mode:x?.mode === "edito" ? "edito" : "serie", vues:(Array.isArray(x?.vues) ? x.vues : []).map(t)}));
   if (f.packshotFin === true) plus.packshotFin = true;
-  return completer({...plus, tenue:t(f.tenue), lumieres:t(f.lumieres), fond:imgs(f.fond), silhouette:imgs(f.silhouette), gabarits:liste(f.gabarits).map((g,i) => ({...g, vue:t(f.gabarits[i]?.vue), mannequin:t(f.gabarits[i]?.mannequin)})), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
+  return completer({...plus, tenue:t(f.tenue), lumieres:t(f.lumieres), fond:imgs(f.fond), silhouette:imgs(f.silhouette), gabarits:liste(f.gabarits).map((g,i) => ({...g, vue:t(f.gabarits[i]?.vue), mannequin:t(f.gabarits[i]?.mannequin), reserve:f.gabarits[i]?.reserve === true, mains:MAINS.some(m => m.id === f.gabarits[i]?.mains) ? f.gabarits[i].mains : "hors"})), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
     das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
       scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))});
 }
@@ -502,8 +509,9 @@ function afficherListes() {
       nom.setAttribute("aria-label",T.un+" : nom"); note.setAttribute("aria-label",T.un+" : détails");
       nom.oninput = () => { r.nom = nom.value; sauver(); majChoix(); };
       note.oninput = () => { r.note = note.value; sauver(); };
-      const choix = (cle, titre, options) => { const x = el("select"); x.append(...options.map(o => el("option",{value:o.id,textContent:o.nom||"Sans nom"}))); x.value = r[cle]; if (x.selectedIndex < 0) x.selectedIndex = 0; x.onchange = () => { r[cle] = x.value; sauver(); maj(); }; return el("label",{}, titre+" ", x); };
-      const reglages = type === "gabarits" ? [el("div",{className:"grille"}, choix("vue","Vue",M.vues.filter(v => v.porte)), choix("mannequin","Mannequin sur la photo",M.mannequins))] : [];
+      const choix = (cle, titre, options) => { const x = el("select"); x.append(...options.map(o => el("option",{value:o.id,textContent:o.nom||"Sans nom"}))); x.value = r[cle]; if (x.selectedIndex < 0) x.selectedIndex = 0; x.onchange = () => { r[cle] = x.value; sauver(); maj(); if (type === "gabarits" && cle !== "mannequin") ranger(); }; return el("label",{}, titre+" ", x); };
+      const reserve = el("input",{type:"checkbox",checked:!!r.reserve}); reserve.onchange = () => { r.reserve = reserve.checked; sauver(); maj(); };
+      const reglages = type === "gabarits" ? [el("div",{className:"grille"}, choix("vue","Vue",M.vues.filter(v => v.porte)), choix("mains","Mains",MAINS), choix("mannequin","Mannequin sur la photo",M.mannequins)), el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, reserve, "Réservée à ce mannequin")] : [];
       const porte = el("input",{type:"checkbox",checked:!!r.porte}); porte.onchange = () => { r.porte = porte.checked; sauver(); };
       const mini = el("img",{alt:""}), titre = el("span"), majTete = () => { titre.textContent = r.nom||"Sans nom"; mini.hidden = !r.images.length; if (r.images.length) mini.src = r.images[0]; };
       nom.addEventListener("input", majTete); majTete();
@@ -511,9 +519,24 @@ function afficherListes() {
       n.append(el("summary",{}, mini, titre), el("div",{}, el("div",{className:"tete"}, nom, suppr), ...(type === "gabarits" ? reglages : [note]), ...(type === "vues" ? [el("label",{className:"coche",style:"display:inline-flex;margin-top:8px"}, porte, "Porté par un mannequin")] : []), zoneRefs("Photos : clique ou glisse-les ici", r.images, () => { majTete(); sauver(); }).noeud));
       return n;
     };
-    boite.append(...M[type].map(carte));
+    // Les gabarits sont rangés par vue, puis par position des mains
+    const cartes = new Map(), ouverts = new Set();
+    function ranger() {
+      if (type !== "gabarits") return boite.replaceChildren(...M[type].map(carte));
+      const la = r => cartes.get(r) ?? (cartes.set(r, carte(r)), cartes.get(r)), portees = M.vues.filter(v => v.porte);
+      boite.replaceChildren(...portees.flatMap(v => {
+        const deVue = M.gabarits.filter(g => (portees.some(y => y.id === g.vue) ? g.vue : portees[0].id) === v.id);
+        const groupes = MAINS.map(m => [m, deVue.filter(g => (g.mains || "hors") === m.id)]).filter(([,l]) => l.length);
+        return [el("h3",{className:"vueGab",textContent:`${v.nom} (${deVue.length})`}), ...(groupes.length ? groupes.map(([m,l]) => {
+          const cle = v.id+m.id, d = el("details",{className:"groupe",open:ouverts.has(cle) || l.some(g => !g.nom)}, el("summary",{}, el("span",{textContent:`${m.nom} (${l.length})`})), el("div",{}, ...l.map(la)));
+          d.addEventListener("toggle", e => { if (e.target === d) d.open ? ouverts.add(cle) : ouverts.delete(cle); });
+          return d;
+        }) : [el("p",{textContent:"Aucune pose pour cette vue."})])];
+      }));
+    }
+    ranger();
     const plus = el("button",{type:"button",className:"petit",textContent:"Ajouter : "+T.un.toLowerCase()});
-    plus.onclick = () => { const r = {id:nouvelId(),nom:"",note:"",images:[],...(type === "vues" ? {porte:true} : type === "gabarits" ? {vue:M.vues.find(v => v.porte)?.id ?? "", mannequin:M.mannequins[0]?.id ?? ""} : {})}; M[type].push(r); boite.append(carte(r)); sauver(); majChoix(); };
+    plus.onclick = () => { const r = {id:nouvelId(),nom:"",note:"",images:[],...(type === "vues" ? {porte:true} : type === "gabarits" ? {vue:M.vues.find(v => v.porte)?.id ?? "", mannequin:M.mannequins[0]?.id ?? "", mains:"hors"} : {})}; M[type].push(r); type === "gabarits" ? ranger() : boite.append(carte(r)); sauver(); majChoix(); };
     return el("section",{}, el("h2",{textContent:T.titre,style:"margin-bottom:10px"}), ...(T.aide ? [el("p",{textContent:T.aide})] : []), boite, plus);
   }));
 }
@@ -647,6 +670,7 @@ $("garderRecette").onclick = () => {
   recette = x.id; $("nomRecette").value = ""; $("rangRecette").hidden = true; sauver(); afficherRecettes();
 };
 deuxClics($("supprRecette"), () => { M.recettes = M.recettes.filter(x => x.id !== recette); recette = ""; sauver(); afficherRecettes(); });
+$("mainsSerie").onchange = () => maj();
 $("mannequinSerie").onchange = $("tenueSerie").oninput = () => { quitterRecette(); maj(); };
 
 // ---------- Commande en un bloc ----------
@@ -807,7 +831,14 @@ function lumiereSuivante() {
   const cle = "lumiere_"+M.id, n = +lire(cle) || 0; garder(cle, n+1);
   return [`Soleil dans le studio, propre à cette photo : ${l[n % l.length]} Il remplace toute tache ou bande de soleil visible sur les images jointes, qui ne doit pas être recopiée. Le mur, le sol et la lumière générale restent les mêmes, et le soleil ne passe pas sur le pantalon.`];
 }
-const gabaritsDe = v => $("gabaritsOui").checked && v.porte ? M.gabarits.filter(g => g.images.length && g.vue === v.id) : [];
+// Une pose réservée (main dans la poche, par exemple) ne sert pas aux autres mannequins
+const ouvertA = g => (!g.reserve || !g.mannequin || g.mannequin === $("mannequinSerie").value);
+const bonnesMains = g => !$("mainsSerie").value || (g.mains || "hors") === $("mainsSerie").value;
+function gabaritsDe(v) {
+  if (!$("gabaritsOui").checked || !v.porte) return [];
+  const l = M.gabarits.filter(g => g.images.length && g.vue === v.id && ouvertA(g)), m = l.filter(bonnesMains);
+  return m.length ? m : l; // aucune pose avec ces mains pour cette vue : on garde les autres plutôt que de perdre la taille exacte
+}
 // Une pose sert à tous les mannequins : si la photo de base montre quelqu'un d'autre, on change aussi la personne
 const autrePersonne = g => { const id = $("mannequinSerie").value; return g.mannequin && id && g.mannequin !== id ? M.mannequins.find(m => m.id === id) ?? null : null; };
 // À chaque photo le gabarit suivant, et on reprend où on en était au lancement d'après
@@ -1245,8 +1276,8 @@ function maj() {
   photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
   const a = mode === "marque" ? 0 : articles().length, v = mode === "serie" ? vuesChoisies().length : mode === "edito" ? remplies().length : 0;
   const n = v * (mode === "edito" ? Math.max(1,a) : a) * +$("versions").value, cout = n*prixPhoto($("modele").value,$("taille").value);
-  const nbG = M ? M.gabarits.filter(g => g.images.length).length : 0;
-  $("ligneGabarits").hidden = !M?.gabarits.length; $("nbGabarits").textContent = `(${nbG} pose${nbG>1?"s":""} pour tous les mannequins)`;
+  const nbG = M ? M.gabarits.filter(g => g.images.length && ouvertA(g) && bonnesMains(g)).length : 0;
+  $("ligneGabarits").hidden = !M?.gabarits.length; $("ligneMains").hidden = !M?.gabarits.length || !$("gabaritsOui").checked; $("nbGabarits").textContent = `(${nbG} pose${nbG>1?"s":""} disponible${nbG>1?"s":""})`;
   noter("prixControle", `(environ ${dollars(prixControle())} par photo)`);
   $("lancer").disabled = !n; $("validerEdito").disabled = !$("chaine").checked;
   $("resumeReglages").textContent = [MODELES[$("modele").value]?.nom, $("format").value, $("taille").value, $("versions").value+" version"+($("versions").value > 1 ? "s" : ""), `plafond ${dollars(plafond())}`].join(", ");
