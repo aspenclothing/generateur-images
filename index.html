@@ -106,8 +106,9 @@ body[data-mode=serie] .edito,body[data-mode=edito] .serie{display:none}
 </section>
 <section class="serie">
 <h2>2. Les vues à générer</h2>
-<p>Chaque vue cochée est générée pour chaque produit. Elles se modifient dans la fiche de la marque.</p>
+<p>Chaque vue cochée est générée pour chaque produit. Elles se modifient dans la fiche de la marque. La première vue portée sert de référence aux autres : même tenue, même fond, mêmes détails.</p>
 <div id="vues" class="coches"></div>
+<label class="coche" style="display:inline-flex;margin-top:10px"><input type="checkbox" id="valider">Valider la première photo portée avant de lancer les autres</label>
 <div class="grille"><label>Mannequin pour les vues portées <select id="mannequinSerie"></select></label></div>
 </section>
 
@@ -116,6 +117,8 @@ body[data-mode=serie] .edito,body[data-mode=edito] .serie{display:none}
 <p style="margin-top:8px">Enregistrée au fur et à mesure dans ce navigateur, jamais en ligne. Sauvegarde-la en fichier de temps en temps : elle disparaît si tu vides les données de Chrome.</p>
 <label>Nom de la marque <input id="nom"></label>
 <label style="margin-top:12px">Règles à respecter sur toutes les photos <textarea id="regles"></textarea></label>
+<label style="margin-top:12px">Tenue pour les vues portées <textarea id="tenue" placeholder="Ex. : t-shirt blanc uni rentré, souliers noirs. La même sur toutes les photos."></textarea></label>
+<div id="fond"></div>
 <label style="margin-top:12px">Corrections rapides, une par ligne <textarea id="corrections"></textarea></label>
 <div id="listes"></div>
 <div class="rang"><button id="supprMarque" class="petit">Supprimer cette marque</button></div>
@@ -222,11 +225,13 @@ function sauver() {
 const ecrireOuDire = m => ecrire(m).catch(e => noter("msgMarque","La fiche n'a pas pu être enregistrée. Sauvegarde-la en fichier. Détail : "+e.message, true));
 addEventListener("pagehide", () => { if (attente) ecrire(attente.m).catch(() => {}); });
 
-const ficheVide = nom => ({id:nouvelId(), nom, regles:REGLES, corrections:CORRECTIONS, vues:structuredClone(VUES).map(v => ({...v,images:[]})), mannequins:[], produits:[], tissus:[], das:[]});
+const ficheVide = nom => completer({id:nouvelId(), nom, regles:REGLES, corrections:CORRECTIONS, vues:structuredClone(VUES).map(v => ({...v,images:[]})), mannequins:[], produits:[], tissus:[], das:[]});
 // Les fiches créées avant les photos en série reçoivent les vues et corrections de départ
 function completer(m) {
   if (!Array.isArray(m.vues)) m.vues = VUES.map(v => ({...v,images:[]}));
   if (typeof m.corrections !== "string") m.corrections = CORRECTIONS;
+  if (typeof m.tenue !== "string") m.tenue = "";
+  if (!Array.isArray(m.fond)) m.fond = [];
   return m;
 }
 // Un fichier importé vient de l'extérieur : on ne garde que les champs attendus
@@ -238,7 +243,7 @@ function nettoyer(f) {
   const plus = {};
   if (Array.isArray(f.vues)) plus.vues = liste(f.vues).map((v,i) => ({...v, porte:f.vues[i].porte === true}));
   if (typeof f.corrections === "string") plus.corrections = f.corrections;
-  return completer({...plus, id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
+  return completer({...plus, tenue:t(f.tenue), fond:imgs(f.fond), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
     das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
       scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))});
 }
@@ -294,8 +299,9 @@ function afficherMarques(choix) {
   if (!marques.length) $("marque").append(el("option",{value:"",textContent:"Aucune marque"}));
   M = marques.find(m => m.id === choix) ?? marques[0] ?? null;
   if (M) { $("marque").value = M.id; garder("marque", M.id); }
-  for (const id of ["exporter","nom","regles","supprMarque","daNouvelle","corrections"]) $(id).disabled = !M;
-  $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? "";
+  for (const id of ["exporter","nom","regles","supprMarque","daNouvelle","corrections","tenue"]) $(id).disabled = !M;
+  $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? ""; $("tenue").value = M?.tenue ?? "";
+  $("fond").replaceChildren(...(M ? [zoneRefs("Fond de studio commun aux vues portées : clique ou glisse une photo ici", M.fond, sauver).noeud] : []));
   afficherListes(); afficherDas(); photos.length = 0; $("photos").replaceChildren(); ajouterPhoto(); viderSerie(); majChoix();
 }
 function afficherListes() {
@@ -335,6 +341,7 @@ $("da").onchange = afficherDa;
 $("nom").oninput = () => { M.nom = $("nom").value; $("marque").selectedOptions[0].textContent = M.nom||"Sans nom"; sauver(); };
 $("regles").oninput = () => { M.regles = $("regles").value; sauver(); };
 $("corrections").oninput = () => { M.corrections = $("corrections").value; sauver(); };
+$("tenue").oninput = () => { M.tenue = $("tenue").value; sauver(); };
 $("daNom").oninput = () => { const d = daCourante(); d.nom = $("daNom").value; $("da").selectedOptions[0].textContent = d.nom||"Sans nom"; sauver(); };
 $("daAmbiance").oninput = () => { daCourante().ambiance = $("daAmbiance").value; sauver(); };
 $("nouvelleMarque").onclick = () => {
@@ -430,17 +437,23 @@ deuxClics($("viderSerie"), viderSerie);
 }
 const pretes = () => lignes.filter(l => l.refs.length);
 const vuesChoisies = () => (M?.vues ?? []).filter(v => cochees.has(v.id));
-function composerSerie(l, v) {
+function composerSerie(l, v, suite) {
   const images = [], roles = [], blocs = [v.note];
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
-  joindre(l.refs, "le produit exact à photographier. Reproduire sa couleur, sa matière, son motif, sa coupe et tous ses détails. Ignorer le fond, la personne et la pose");
+  joindre(l.refs, "le produit exact à photographier. Reproduire sa couleur, sa matière, son motif, sa coupe et tous ses détails. Ignorer le fond, la personne, sa tenue et sa pose");
   blocs.push(`Produit : ${l.nom.value.trim()||"voir photos"}. ${l.detail.value.trim()}`.trim());
   const modele = M.produits.find(x => x.id === l.modele.value);
   if (modele) { blocs.push(`Construction : ${modele.nom}. ${modele.note}`); joindre(modele.images, "la construction du modèle (ceinturage, plis, finitions). Ne pas copier sa couleur ni sa matière"); }
   const qui = v.porte && M.mannequins.find(x => x.id === $("mannequinSerie").value);
   if (qui) { blocs.push(`Mannequin : ${qui.nom}. ${qui.note}`); joindre(qui.images, TYPES.mannequins.consigne); }
+  if (v.porte && M.tenue.trim()) blocs.push("Tenue, identique sur toutes les vues : "+M.tenue.trim());
+  if (v.porte && !suite) joindre(M.fond, "le fond de studio. Reprendre exactement sa couleur, sa lumière et son ombre au sol. Ignorer le vêtement et le cadrage");
   joindre(v.images, "exemple de cadrage, de fond et de lumière seulement. Ne pas copier le vêtement");
   if (M.regles) blocs.push("Règles :\n"+M.regles);
+  // La photo de référence est jointe en dernier, au moment du lancement
+  if (suite) {
+    roles.push(`Image ${images.length+1} : la photo de référence de cette série, prise pendant la même séance. Garder exactement la même personne, le même haut, les mêmes souliers, le même fond, la même lumière, et le même pantalon ou vêtement : même largeur, même longueur, même couleur, mêmes détails. Seuls l'angle et le cadrage changent.`);
+  }
   blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
   return {texte:blocs.join("\n\n"), images};
 }
@@ -586,9 +599,13 @@ function empiler(jobs) {
   if (!arret) { arret = new AbortController(); stats = {total:0,finies:0,ok:0}; }
   $("stop").hidden = false; $("blocResultats").hidden = false;
   stats.total += jobs.length;
-  for (const j of [...jobs].reverse()) { j.carte = el("div",{className:"res",textContent:j.titre+" : en attente"}); if (j.apres) j.apres.before(j.carte); else $("resultats").prepend(j.carte); }
+  for (const j of [...jobs].reverse()) { j.carte = el("div",{className:"res",textContent:j.titre+" : en attente"}); if (j.apres) j.apres.before(j.carte); else if (j.derriere) j.derriere.after(j.carte); else $("resultats").prepend(j.carte); }
   file.push(...jobs); etat();
   while (actifs < EN_PARALLELE && file.length) { actifs++; travailler(); }
+}
+// Les autres vues portées partent avec la photo de référence jointe
+function lancerSuite(j, source) {
+  empiler(j.suite.map(x => { const images = [...x.refs, source]; return {...x, cle:j.cle, images, refs:images, derriere:j.carte, nom:x.nom+(j.suffixe ?? "")}; }));
 }
 const etat = () => { $("total").textContent = `${stats.finies} sur ${stats.total} terminée${stats.finies>1?"s":""}`; };
 async function travailler() {
@@ -618,33 +635,46 @@ function montrer(j, img) {
     const demande = quoi.value.trim(); if (!demande) return quoi.focus();
     const cle = cleOuRien(); if (!cle) return;
     n++;
-    empiler([{...j, cle, apres:j.carte, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
+    empiler([{...j, cle, auto:false, suffixe:`${j.suffixe ?? ""}_c${n}`, apres:j.carte, derriere:null, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
       images:[source, ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. Les images suivantes sont les références d'origine, à respecter.\n\nÀ corriger, et rien d'autre :\n"+demande+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
   };
   j.carte.replaceChildren(el("img",{src:url,alt:j.titre}), j.titre, el("br"), lien, el("div",{className:"rang",style:"gap:5px;margin-top:8px"}, ...puces), quoi, el("div",{className:"rang"}, bouton));
   lien.click();
+  if (!j.suite?.length) return;
+  const nb = j.suite.length, b = el("button",{type:"button",className:"principal petit"});
+  const libelle = t => `${t} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
+  b.textContent = libelle(j.auto ? "Refaire les autres vues d'après cette photo" : "Valider et lancer les autres vues");
+  b.onclick = () => { b.disabled = true; setTimeout(() => { b.disabled = false; b.textContent = libelle("Refaire les autres vues d'après cette photo"); }, 5000); lancerSuite(j, source); };
+  j.carte.append(el("div",{className:"rang"}, b));
+  if (j.auto) lancerSuite(j, source);
 }
 let confirme = 0;
 $("lancer").onclick = () => {
   const cle = cleOuRien(); if (!cle) return;
   const d = new Date(), h = v => String(v).padStart(2,"0");
   const lot = [slug(M?.nom), slug(daCourante()?.nom), `${d.getFullYear()}-${h(d.getMonth()+1)}-${h(d.getDate())}_${h(d.getHours())}h${h(d.getMinutes())}m${h(d.getSeconds())}`].filter(Boolean).join("_");
+  let nombre = 0;
   const jobs = [], reglages = {cle, regles:M?.regles ?? "", modele:$("modele").value, format:$("format").value, taille:$("taille").value};
   if (mode === "serie") {
     const date = lot.split("_").slice(-2).join("_"), noms = new Map();
     for (const l of pretes()) {
       let nom = l.nom.value.trim() || "Produit"; const deja = noms.get(slug(nom)) ?? 0; noms.set(slug(nom), deja+1); if (deja) nom += " "+(deja+1);
+      const tetes = {};
       for (const v of vuesChoisies()) {
-        const c = composerSerie(l, v);
-        if (c.images.length > MAX_REFS) return refuser(`${nom} : ${c.images.length} références, le maximum est ${MAX_REFS}.`);
-        for (let n = 1; n <= +$("versions").value; n++)
-          jobs.push({...reglages, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images});
+        const suite = v.porte && !!tetes[1], c = composerSerie(l, v, suite), nbRefs = c.images.length + (suite ? 1 : 0);
+        if (nbRefs > MAX_REFS) return refuser(`${nom} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
+        for (let n = 1; n <= +$("versions").value; n++) {
+          nombre++;
+          const job = {...reglages, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
+          if (suite) tetes[n].suite.push(job);
+          else { if (v.porte) { tetes[n] = job; job.suite = []; job.auto = !$("valider").checked; } jobs.push(job); }
+        }
       }
     }
-    const cout = jobs.length*prix(reglages.modele,reglages.taille);
-    if (jobs.length > 12 && confirme !== jobs.length) {
-      confirme = jobs.length; setTimeout(() => { confirme = 0; }, 8000);
-      return refuser(`${jobs.length} images, environ ${dollars(cout)}. Clique encore sur Générer pour confirmer.`);
+    const cout = nombre*prix(reglages.modele,reglages.taille);
+    if (nombre > 12 && confirme !== nombre) {
+      confirme = nombre; setTimeout(() => { confirme = 0; }, 8000);
+      return refuser(`${nombre} images, environ ${dollars(cout)}. Clique encore sur Générer pour confirmer.`);
     }
     confirme = 0;
   } else for (const p of remplies()) {
@@ -667,6 +697,8 @@ for (const [id,m] of Object.entries(MODELES)) $("modele").append(el("option",{va
 for (const t of ["1K","2K","4K"]) $("taille").append(el("option",{textContent:t}));
 $("taille").value = "2K";
 for (const id of ["modele","taille","versions"]) $(id).onchange = maj;
+$("valider").checked = lire("valider") === "1";
+$("valider").onchange = () => garder("valider", $("valider").checked ? "1" : "0");
 $("cle").value = lire("cle") ?? ""; $("blocCle").open = !$("cle").value;
 $("cle").oninput = () => garder("cle", $("cle").value.trim());
 (async () => {
