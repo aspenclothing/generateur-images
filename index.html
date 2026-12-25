@@ -30,6 +30,7 @@ button:disabled,button:disabled:hover{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--anneau);outline-offset:1px}
 .erreur{color:#a3372c}
 .haut{display:flex;align-items:center;gap:14px;padding:12px 22px;background:var(--carte);border-bottom:1px solid var(--trait);flex:none}
+#ouvrirCommande{margin-left:-4px}
 .haut label{display:flex;align-items:center;gap:8px;margin-left:auto;font-weight:500;color:var(--gris)}
 .haut select{margin:0;width:230px;font-weight:600}
 .colonnes{flex:1;min-height:0;display:grid;grid-template-columns:minmax(440px,560px) 1fr}
@@ -76,6 +77,20 @@ body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([
 .style dl{margin:8px 0;font-size:13.5px}
 .style dt{font-weight:600;margin-top:6px}
 .style dd{margin:0}
+.tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:8px}
+.tuile{padding:0;background:var(--creux);border-radius:12px;overflow:hidden;font-size:12.5px;line-height:1.25;font-weight:600;text-align:left;box-shadow:inset 0 0 0 1px var(--trait);display:flex;flex-direction:column}
+.tuile img,.tuile i{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#dfe0e4}
+.tuile span{padding:7px 8px 8px;overflow-wrap:anywhere}
+.tuile[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--encre)}
+.tuile[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--encre);color:#fff;text-align:center;line-height:22px;font-size:13px}
+.recettes{display:flex;flex-wrap:wrap;gap:8px}
+.recettes button[aria-pressed=true]{background:var(--encre);color:#fff}
+.sousbloc{border-top:1px solid var(--trait);margin-top:14px;padding-top:12px}
+.sousbloc>summary{font-weight:600;font-size:14px}
+.res .avis{position:absolute;left:8px;bottom:8px;border-radius:9px;padding:4px 9px;font-size:12px;font-weight:600;background:#ffffffe6;color:var(--texte)}
+.res .avis.alerte{background:#a3372c;color:#fff}
+.points{margin:0 0 10px;padding-left:18px;font-size:13.5px}
+.points li{margin-bottom:5px}
 .barre{flex:none;display:flex;gap:10px;align-items:center;background:var(--carte);border-top:1px solid var(--trait);padding:12px 22px}
 #total{flex:1;font-size:14px}
 .avance{height:3px;background:var(--trait);flex:none}
@@ -103,6 +118,7 @@ body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([
 dialog{border:0;border-radius:18px;padding:0;color:inherit;box-shadow:0 20px 70px #1f202340}
 dialog::backdrop{background:#1f202399}
 #blocCle{width:min(480px,92vw);padding:22px}
+#blocCommande{width:min(620px,94vw);padding:22px}
 #vue{width:min(1240px,95vw);height:92vh;max-height:none}
 #vue[open]{display:grid;grid-template-columns:1fr 360px}
 .vueImage{background:#dcdde1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;position:relative}
@@ -114,7 +130,7 @@ dialog::backdrop{background:#1f202399}
 @media (max-width:1000px){
 html,body{height:auto}
 .colonnes{display:block}.gauche{border:0}.defile,.droite{overflow:visible;padding:16px 14px}
-.onglets{margin:14px 14px 0}.haut{padding:10px 14px}.haut label{font-size:0;gap:0}.haut select{width:150px;font-size:15px}.haut button{white-space:nowrap}
+.onglets{margin:14px 14px 0}.haut{padding:10px 14px}.haut{gap:8px}.haut h1{display:none}.haut label{font-size:0;gap:0;margin:0 auto 0 0}.haut select{width:150px;font-size:15px}.haut button{white-space:nowrap}
 .barre{position:sticky;bottom:0;z-index:2;padding:10px 14px}
 #resultats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 #vue[open]{display:block;overflow-y:auto}.vueImage img{max-height:70vh}
@@ -125,6 +141,7 @@ html,body{height:auto}
 <header class="haut">
 <h1>Studio</h1>
 <label>Marque <select id="marque"></select></label>
+<button id="ouvrirCommande" class="petit">Commande</button>
 <button id="ouvrirCle" class="petit">Clé Google</button>
 </header>
 
@@ -142,23 +159,42 @@ html,body{height:auto}
 <p>Google n'est pas joignable depuis un aperçu. Ouvre la page dans Chrome.</p>
 </section>
 
-<section class="serie">
-<h2>1. Tes produits</h2>
-<p>Dépose toutes tes photos d'un coup : chaque photo crée un produit.</p>
+<section class="creer">
+<h2>Recettes</h2>
+<p>Un clic règle les vues, le format, le mannequin, la tenue et la DA. Il ne reste qu'à choisir le produit.</p>
+<div id="recettes" class="recettes"></div>
+<div id="rangRecette" class="rang" hidden><input id="nomRecette" aria-label="Nom de la recette" placeholder="Nom de la recette" style="flex:1;margin:0"><button id="garderRecette" class="petit principal">Enregistrer</button></div>
+<div class="rang"><button id="nouvelleRecette" class="petit discret">Enregistrer mes réglages comme recette</button><button id="supprRecette" class="petit discret" hidden>Supprimer cette recette</button></div>
+</section>
+
+<section class="creer">
+<h2>1. Le produit</h2>
+<p class="serie">Choisis un ou plusieurs modèles, puis un ou plusieurs tissus : chaque combinaison devient un produit.</p>
+<p class="edito">Facultatif : le produit choisi remplace celui des scènes. Sans choix, chaque scène garde le sien.</p>
+<h3 style="margin:0">Modèle</h3>
+<div id="tuilesModeles" class="tuiles"></div>
+<h3 style="margin:14px 0 0">Tissu</h3>
+<div id="tuilesTissus" class="tuiles"></div>
+<label class="champ">Autres tissus, séparés par des virgules <input id="tissusMots" placeholder="Ex. : flanelle marine, laine froide grise"></label>
+<details class="sousbloc" id="blocLot">
+<summary>Partir de photos de produits</summary>
+<p style="margin-top:8px">Dépose toutes tes photos d'un coup : chaque photo crée un produit.</p>
 <div id="lot"></div>
 <div id="produitsSerie"></div>
 <div class="rang"><button id="ajouterProduit" class="petit">Ajouter un produit vide</button><button id="viderSerie" class="petit discret">Tout retirer</button></div>
+</details>
 </section>
 <section class="serie">
 <h2>2. Les vues</h2>
 <p>Chaque vue cochée est générée pour chaque produit. La première vue portée sert de référence aux autres.</p>
 <div id="vues" class="coches"></div>
 <div class="grille"><label>Mannequin pour les vues portées <select id="mannequinSerie"></select></label></div>
+<label class="champ">Tenue (facultatif) <input id="tenueSerie" placeholder="Vide : la tenue de la fiche"></label>
 <label class="coche champ"><input type="checkbox" id="valider">Valider la première photo portée avant de lancer les autres</label>
 </section>
 
 <section class="edito">
-<h2>1. La direction artistique</h2>
+<h2>2. La direction artistique</h2>
 <label class="champ">DA <select id="da"></select></label>
 <div class="rang"><button id="remplir" class="petit">Remettre les scènes de la DA</button></div>
 </section>
@@ -185,7 +221,7 @@ html,body{height:auto}
 <p id="msgDa" role="status" style="margin:10px 0 0"></p>
 </details>
 <section class="edito">
-<h2>2. Les photos</h2>
+<h2>3. Les photos</h2>
 <div id="photos"></div>
 <button id="ajouter" class="petit">Ajouter une photo</button>
 <div class="coches" style="margin-top:14px">
@@ -202,6 +238,11 @@ html,body{height:auto}
 <label>Taille <select id="taille"></select></label>
 <label>Versions par photo <select id="versions"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
 </div>
+<div class="grille">
+<label>Recadrer au téléchargement <select id="recadrage"><option value="">Non</option><option value="4:5">4:5, post Insta</option><option value="9:16">9:16, story</option><option value="1:1">1:1, carré</option></select></label>
+<label>Plafond par lancement, en $ <input id="plafond" type="number" min="0.1" step="0.5"></label>
+</div>
+<label class="coche champ"><input type="checkbox" id="controle"><span>Contrôle automatique de chaque photo <span id="prixControle"></span></span></label>
 <label class="coche champ"><input type="checkbox" id="autoTel">Télécharger chaque photo automatiquement</label>
 </details>
 
@@ -257,13 +298,25 @@ html,body{height:auto}
 <div class="rang"><button id="tester">Tester la clé (gratuit)</button><button id="fermerCle" class="principal">Fermer</button></div>
 </dialog>
 
+<dialog id="blocCommande" aria-label="Commande">
+<h2>Commande</h2>
+<p>Colle toute la demande : la page se remplit seule. Rien ne part avant que tu cliques sur Générer.</p>
+<textarea id="commande" aria-label="Texte de la commande" style="min-height:230px" spellcheck="false"></textarea>
+<p id="msgCommande" role="status" style="margin:10px 0 0;white-space:pre-line"></p>
+<div class="rang"><button id="remplirCommande" class="principal">Remplir la page</button><button id="exempleCommande">Voir un exemple</button><button id="fermerCommande" class="discret">Fermer</button></div>
+</dialog>
+
 <dialog id="vue" aria-label="Photo agrandie">
 <div class="vueImage"><img id="vueImg" alt=""><button id="avant" class="fleche" aria-label="Photo précédente">‹</button><button id="apres" class="fleche" aria-label="Photo suivante">›</button></div>
 <div class="vueCote">
 <div class="tete"><h2 id="vueTitre"></h2><button id="fermerVue" class="petit">Fermer</button></div>
 <p id="vueInfos"></p>
-<div class="rang" style="margin-top:0"><button id="vueFav" class="petit"></button><button id="vueTel" class="petit">Télécharger</button><button id="vueOriginal" class="petit">Voir l'original</button></div>
+<div class="rang" style="margin-top:0"><button id="vueFav" class="petit"></button><button id="vueTel" class="petit">Télécharger</button><button id="vueTelBrut" class="petit">Sans recadrage</button><button id="vueOriginal" class="petit">Voir l'original</button></div>
 <div id="vueSuite" class="rang"></div>
+<h3 style="margin-top:22px">Contrôle</h3>
+<p id="vueControle" style="margin-bottom:8px"></p>
+<ul id="vuePoints" class="points"></ul>
+<button id="vueControler" class="petit">Contrôler cette photo</button>
 <h3 style="margin-top:22px">Corriger</h3>
 <div id="vuePuces" class="coches"></div>
 <textarea id="vueQuoi" class="champ" aria-label="Ce qu'il faut corriger" placeholder="Ex. : jambe plus large, enlève le revers"></textarea>
@@ -296,6 +349,13 @@ const VUES = [
   {id:"v-dos", nom:"Porté de dos", porte:true, note:"Le vêtement porté, vu de dos, entier. Reproduire le dos d'après les photos du produit. Fond de studio gris très clair uni, lumière douce."}
 ];
 const CORRECTIONS = "Plus fidèle à la photo du produit\nCouleur plus proche de la référence\nPose plus naturelle\nLumière plus douce";
+const RECETTES = [
+  {id:"r-fiche", nom:"Fiche produit", mode:"serie", vues:["v-packshot","v-porte","v-detail","v-dos"], recadrage:""},
+  {id:"r-insta", nom:"Post Insta", mode:"serie", vues:["v-porte","v-detail"], recadrage:"4:5"},
+  {id:"r-story", nom:"Story", mode:"serie", vues:["v-porte"], recadrage:"9:16"},
+  {id:"r-edito", nom:"Édito", mode:"edito", vues:[], recadrage:""}
+];
+const recetteVide = {id:"",nom:"",mode:"serie",vues:[],mannequin:"",tenue:"",da:"",format:"2:3",taille:"2K",versions:"1",modele:"",recadrage:""};
 const LISTES = {...TYPES, vues:{titre:"Vues pour les photos produits", un:"Vue"}};
 
 const $ = id => document.getElementById(id);
@@ -342,6 +402,7 @@ function completer(m) {
   if (typeof m.corrections !== "string") m.corrections = CORRECTIONS;
   if (typeof m.tenue !== "string") m.tenue = "";
   if (!Array.isArray(m.fond)) m.fond = [];
+  if (!Array.isArray(m.recettes)) m.recettes = RECETTES.map(x => ({...recetteVide, ...x, vues:[...x.vues]}));
   return m;
 }
 // Un fichier importé vient de l'extérieur : on ne garde que les champs attendus
@@ -353,6 +414,7 @@ function nettoyer(f) {
   const plus = {};
   if (Array.isArray(f.vues)) plus.vues = liste(f.vues).map((v,i) => ({...v, porte:f.vues[i].porte === true}));
   if (typeof f.corrections === "string") plus.corrections = f.corrections;
+  if (Array.isArray(f.recettes)) plus.recettes = f.recettes.map(x => ({...Object.fromEntries(Object.keys(recetteVide).map(k => [k, t(x?.[k])])), id:t(x?.id)||nouvelId(), mode:x?.mode === "edito" ? "edito" : "serie", vues:(Array.isArray(x?.vues) ? x.vues : []).map(t)}));
   return completer({...plus, tenue:t(f.tenue), fond:imgs(f.fond), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
     das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
       scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))});
@@ -412,7 +474,7 @@ function afficherMarques(choix) {
   for (const id of ["exporter","nom","regles","supprMarque","daNouvelle","corrections","tenue"]) $(id).disabled = !M;
   $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? ""; $("tenue").value = M?.tenue ?? "";
   $("fond").replaceChildren(...(M ? [zoneRefs("Fond de studio commun aux vues portées : clique ou glisse une photo ici", M.fond, sauver).noeud] : []));
-  afficherListes(); afficherDas(); afficherGalerie(); photos.length = 0; $("photos").replaceChildren(); remplir(); viderSerie(); majChoix(); $("styles").replaceChildren(); majAnalyse();
+  afficherListes(); afficherDas(); afficherGalerie(); photos.length = 0; $("photos").replaceChildren(); remplir(); viderSerie(); viderChoix(); recette = ""; majChoix(); afficherRecettes(); $("styles").replaceChildren(); majAnalyse();
 }
 function afficherListes() {
   $("listes").replaceChildren(...(M ? Object.entries(LISTES) : []).map(([type,T]) => {
@@ -497,8 +559,143 @@ function majChoix() {
   photos.forEach(p => Object.keys(TYPES).forEach(t => remplirChoix(p[t], t, p[t].value)));
   lignes.forEach(l => remplirChoix(l.modele, "produits", l.modele.value));
   const m = $("mannequinSerie"); remplirChoix(m, "mannequins", m.value || M?.mannequins[0]?.id || "");
-  afficherVues();
+  lignes.forEach(l => remplirChoix(l.tissu, "tissus", l.tissu.value));
+  afficherTuiles(); afficherVues();
 }
+
+// ---------- Choix en images : modèles × tissus ----------
+const choisisM = new Set(), choisisT = new Set();
+function viderChoix() { choisisM.clear(); choisisT.clear(); $("tissusMots").value = ""; }
+function afficherTuiles() {
+  for (const [id,type,choix,vide] of [["tuilesModeles","produits",choisisM,"Aucun modèle dans la fiche. Ajoute-les dans « Fiche de la marque »."],["tuilesTissus","tissus",choisisT,"Aucun tissu dans la fiche."]]) {
+    const liste = M?.[type] ?? [];
+    for (const x of [...choix]) if (!liste.some(r => r.id === x)) choix.delete(x);
+    $(id).replaceChildren(...liste.map(r => {
+      const b = el("button",{type:"button",className:"tuile"}, r.images.length ? el("img",{src:r.images[0],alt:""}) : el("i"), el("span",{textContent:r.nom||"Sans nom"}));
+      b.setAttribute("aria-pressed", choix.has(r.id));
+      b.onclick = () => { choix.has(r.id) ? choix.delete(r.id) : choix.add(r.id); b.setAttribute("aria-pressed", choix.has(r.id)); maj(); };
+      return b;
+    }), ...(liste.length ? [] : [el("p",{textContent:vide,style:"grid-column:1/-1;margin:0"})]));
+  }
+  if (!M?.produits.length) $("blocLot").open = true;
+}
+$("tissusMots").oninput = () => maj();
+// Tous les produits à photographier : combinaisons choisies, puis produits ajoutés à la main
+function articles() {
+  if (!M) return [];
+  const tissus = [...M.tissus.filter(t => choisisT.has(t.id)).map(t => ({tissu:t, couleur:"", nom:t.nom})),
+    ...$("tissusMots").value.split(",").map(t => t.trim()).filter(Boolean).map(t => ({tissu:null, couleur:t, nom:t}))];
+  const combos = M.produits.filter(m => choisisM.has(m.id)).flatMap(m => (tissus.length ? tissus : [{tissu:null,couleur:"",nom:""}])
+    .map(t => ({nom:[m.nom,t.nom].filter(Boolean).join(" "), modele:m, tissu:t.tissu, couleur:t.couleur, detail:"", refs:[]})));
+  return [...combos, ...lignes.filter(l => l.refs.length || l.modele.value).map(l => {
+    const modele = M.produits.find(x => x.id === l.modele.value) ?? null, tissu = M.tissus.find(x => x.id === l.tissu.value) ?? null, detail = l.detail.value.trim();
+    return {nom:l.nom.value.trim() || [modele?.nom, tissu?.nom ?? detail].filter(Boolean).join(" "), modele, tissu, couleur:"", detail, refs:l.refs};
+  })];
+}
+
+// ---------- Recettes ----------
+let recette = "";
+function afficherRecettes() {
+  $("recettes").replaceChildren(...(M?.recettes ?? []).map(x => {
+    const b = el("button",{type:"button",className:"petit",textContent:x.nom||"Sans nom"});
+    b.setAttribute("aria-pressed", x.id === recette); b.onclick = () => appliquerRecette(x); return b;
+  }));
+  $("supprRecette").hidden = !recette; $("nouvelleRecette").disabled = !M;
+}
+// Dès qu'un réglage change, la recette n'est plus celle affichée
+function quitterRecette() { if (recette) { recette = ""; afficherRecettes(); } }
+function choisirSi(id, valeur) { if (valeur && [...$(id).options].some(o => o.value === valeur)) $(id).value = valeur; }
+function appliquerRecette(x) {
+  if (x.mode === "serie") { cochees.clear(); x.vues.forEach(v => cochees.add(v)); afficherVues(); choisirSi("mannequinSerie", x.mannequin); $("tenueSerie").value = x.tenue; }
+  else {
+    if (x.da && x.da !== $("da").value && M.das.some(d => d.id === x.da)) { $("da").value = x.da; afficherDa(); remplir(); }
+    if (x.mannequin) photos.forEach(p => { p.mannequins.value = x.mannequin; if (p.mannequins.selectedIndex < 0) p.mannequins.value = ""; });
+  }
+  for (const id of ["format","taille","versions","modele"]) choisirSi(id, x[id]);
+  $("recadrage").value = x.recadrage; if ($("recadrage").selectedIndex < 0) $("recadrage").value = "";
+  recette = x.id; afficherRecettes(); choisirMode(x.mode);
+}
+$("nouvelleRecette").onclick = () => { $("rangRecette").hidden = !$("rangRecette").hidden; if (!$("rangRecette").hidden) $("nomRecette").focus(); };
+$("nomRecette").onkeydown = e => { if (e.key === "Enter") $("garderRecette").click(); };
+$("garderRecette").onclick = () => {
+  const nom = $("nomRecette").value.trim(); if (!nom) return $("nomRecette").focus();
+  const meme = M.recettes.find(x => slug(x.nom) === slug(nom)), serie = mode === "serie";
+  const x = {...recetteVide, id:meme?.id ?? nouvelId(), nom, mode:serie ? "serie" : "edito", vues:serie ? [...cochees].filter(v => M.vues.some(y => y.id === v)) : [], mannequin:serie ? $("mannequinSerie").value : "", tenue:serie ? $("tenueSerie").value.trim() : "", da:serie ? "" : $("da").value};
+  for (const id of ["format","taille","versions","modele","recadrage"]) x[id] = $(id).value;
+  if (meme) M.recettes[M.recettes.indexOf(meme)] = x; else M.recettes.push(x);
+  recette = x.id; $("nomRecette").value = ""; $("rangRecette").hidden = true; sauver(); afficherRecettes();
+};
+deuxClics($("supprRecette"), () => { M.recettes = M.recettes.filter(x => x.id !== recette); recette = ""; sauver(); afficherRecettes(); });
+$("mannequinSerie").onchange = $("tenueSerie").oninput = () => quitterRecette();
+
+// ---------- Commande en un bloc ----------
+const EXEMPLE = `recette : Fiche produit
+modeles : Gurkha, D-ring
+tissus : flanelle marine, laine froide grise`;
+// Retrouve un nom de la fiche, même écrit en partie ou sans accents
+function trouver(liste, texte) {
+  const t = slug(texte), exact = liste.find(x => slug(x.nom) === t); if (exact || !t) return exact ?? null;
+  const proches = liste.filter(x => slug(x.nom).includes(t)); return proches.length === 1 ? proches[0] : null;
+}
+function lireCommande(texte) {
+  const c = {scenes:[], produits:[]}, erreurs = [], liste = t => t.split(",").map(x => x.trim()).filter(Boolean);
+  const nommer = (l, t, quoi) => { const x = trouver(l, t); if (!x) erreurs.push(`${quoi} « ${t} » introuvable. Dans la fiche : ${l.map(y => y.nom).join(", ") || "rien"}.`); return x; };
+  const options = (id, t, quoi) => { const o = [...$(id).options].find(o => slug(o.value) === slug(t) || slug(o.textContent) === slug(t)); if (!o) erreurs.push(`${quoi} « ${t} » impossible. Choix : ${[...$(id).options].map(o => o.textContent).join(", ")}.`); return o?.value; };
+  let scene = false;
+  for (const ligne of texte.split("\n")) {
+    if (!ligne.trim()) continue;
+    const m = ligne.match(/^\s*([\p{L} ]{2,20}?)\s*:\s*(.*)$/u), cle = m && slug(m[1]).replace(/s$/,""), v = m?.[2].trim();
+    const connue = ["recette","modele","tissu","produit","vue","mannequin","tenue","da","scene","format","taille","version","recadrage","moteur"].includes(cle);
+    if (!connue) { if (scene) { c.scenes[c.scenes.length-1] += " "+ligne.trim(); continue; } erreurs.push(`Ligne non comprise : « ${ligne.trim()} ».`); continue; }
+    scene = cle === "scene"; if (!v) continue;
+    if (cle === "recette") c.recette = nommer(M.recettes, v, "Recette");
+    if (cle === "modele") c.modeles = liste(v).map(x => nommer(M.produits, x, "Modèle"));
+    if (cle === "tissu") c.tissus = liste(v).map(x => ({mots:x, fiche:trouver(M.tissus, x)}));
+    if (cle === "produit") { const [a,...b] = v.split(","); const mots = b.join(",").trim(); c.produits.push({modele:nommer(M.produits, a.trim(), "Modèle"), mots, tissu:mots ? trouver(M.tissus, mots) : null}); }
+    if (cle === "vue") c.vues = liste(v).map(x => nommer(M.vues, x, "Vue"));
+    if (cle === "mannequin") c.mannequin = nommer(M.mannequins, v, "Mannequin");
+    if (cle === "tenue") c.tenue = v;
+    if (cle === "da") c.da = nommer(M.das, v, "DA");
+    if (cle === "scene") c.scenes.push(v);
+    if (cle === "format") c.format = options("format", v, "Format");
+    if (cle === "taille") c.taille = options("taille", v, "Taille");
+    if (cle === "version") c.versions = options("versions", v, "Versions");
+    if (cle === "recadrage") c.recadrage = options("recadrage", v, "Recadrage");
+    if (cle === "moteur") c.modele = options("modele", v, "Moteur");
+  }
+  return {c, erreurs};
+}
+$("exempleCommande").onclick = () => { if (!$("commande").value.trim()) $("commande").value = EXEMPLE; noter("msgCommande",
+  "Une ligne par réglage : recette, modeles, tissus, vues, mannequin, tenue, da, format, taille, versions, recadrage.\nUn produit précis : « produit : Gurkha, flanelle marine ». Une photo d'édito : « scene : … »."); };
+$("remplirCommande").onclick = () => {
+  if (!M) return noter("msgCommande","Crée d'abord une marque.", true);
+  if (!$("commande").value.trim()) return noter("msgCommande","Écris ou colle d'abord une commande.", true);
+  const {c, erreurs} = lireCommande($("commande").value);
+  // Une erreur : rien n'est rempli, pour ne pas lancer une commande incomplète
+  if (erreurs.length) return noter("msgCommande", erreurs.join("\n"), true);
+  viderSerie(); viderChoix();
+  if (c.recette) appliquerRecette(c.recette);
+  const edito = c.da || c.scenes.length ? true : c.vues || !c.recette ? false : c.recette.mode === "edito";
+  if (edito) {
+    if (c.da) { $("da").value = c.da.id; afficherDa(); }
+    if (c.scenes.length) { photos.length = 0; $("photos").replaceChildren(); c.scenes.forEach(t => ajouterPhoto({texte:t, mannequins:M.mannequins[0]?.id})); photos.forEach(p => { p.touche = true; }); }
+    else remplir();
+    const qui = c.mannequin?.id ?? c.recette?.mannequin; if (qui) photos.forEach(p => { p.mannequins.value = qui; });
+    if (c.tenue) photos.forEach(p => { p.texte.value += " Tenue : "+c.tenue; });
+  } else {
+    if (c.vues) { cochees.clear(); c.vues.forEach(v => cochees.add(v.id)); }
+    if (c.mannequin) $("mannequinSerie").value = c.mannequin.id;
+    $("tenueSerie").value = c.tenue ?? c.recette?.tenue ?? "";
+  }
+  (c.modeles ?? []).forEach(m => choisisM.add(m.id));
+  (c.tissus ?? []).forEach(t => t.fiche && choisisT.add(t.fiche.id));
+  $("tissusMots").value = (c.tissus ?? []).filter(t => !t.fiche).map(t => t.mots).join(", ");
+  for (const p of c.produits) { ajouterLigne(); const l = lignes[lignes.length-1]; l.modele.value = p.modele.id; if (p.tissu) l.tissu.value = p.tissu.id; else l.detail.value = p.mots; }
+  if (c.produits.length) $("blocLot").open = true;
+  for (const k of ["format","taille","versions","recadrage","modele"]) if (c[k] != null) $(k).value = c[k];
+  if (c.vues || c.mannequin || c.tenue || c.da || c.format || c.taille || c.versions || c.recadrage != null || c.modele) quitterRecette();
+  afficherTuiles(); afficherVues(); choisirMode(edito ? "edito" : "serie"); $("blocCommande").close();
+};
 
 // ---------- Photos produits en série ----------
 const lignes = [], cochees = new Set(["v-packshot","v-porte"]);
@@ -514,18 +711,18 @@ $("modeMarque").onclick = () => choisirMode("marque");
 function afficherVues() {
   $("vues").replaceChildren(...(M?.vues ?? []).map(v => {
     const c = el("input",{type:"checkbox",checked:cochees.has(v.id)});
-    c.onchange = () => { c.checked ? cochees.add(v.id) : cochees.delete(v.id); maj(); };
+    c.onchange = () => { c.checked ? cochees.add(v.id) : cochees.delete(v.id); quitterRecette(); maj(); };
     return el("label",{className:"coche"}, c, v.nom||"Sans nom");
   }));
   maj();
 }
 function ajouterLigne(nom = "", images = []) {
-  const l = {nom:el("input",{value:nom,placeholder:"Nom du produit"}), modele:el("select"), detail:el("input",{placeholder:"Ex. : flanelle marine, ourlet simple"})};
-  l.nom.setAttribute("aria-label","Nom du produit"); remplirChoix(l.modele, "produits", "");
+  const l = {nom:el("input",{value:nom,placeholder:"Nom du produit"}), modele:el("select"), tissu:el("select"), detail:el("input",{placeholder:"Ex. : flanelle marine, ourlet simple"})};
+  l.nom.setAttribute("aria-label","Nom du produit"); remplirChoix(l.modele, "produits", ""); remplirChoix(l.tissu, "tissus", ""); l.modele.onchange = l.tissu.onchange = maj;
   const zone = zoneRefs("Autres photos de ce produit : dos, détail, matière", images, maj); l.refs = zone.refs;
   const suppr = el("button",{type:"button",className:"petit",textContent:"Retirer"});
   l.noeud = el("div",{className:"carte"}, el("div",{className:"tete"}, l.nom, suppr),
-    el("div",{className:"grille"}, el("label",{},"Modèle de la fiche ",l.modele), el("label",{},"Précisions (facultatif) ",l.detail)), zone.noeud);
+    el("div",{className:"grille"}, el("label",{},"Modèle de la fiche ",l.modele), el("label",{},"Tissu de la fiche ",l.tissu), el("label",{},"Précisions (facultatif) ",l.detail)), zone.noeud);
   suppr.onclick = () => { lignes.splice(lignes.indexOf(l),1); l.noeud.remove(); maj(); };
   lignes.push(l); $("produitsSerie").append(l.noeud); maj();
 }
@@ -549,18 +746,33 @@ deuxClics($("viderSerie"), viderSerie);
   zone.ondrop = e => { e.preventDefault(); zone.classList.remove("survol"); recevoir([...e.dataTransfer.files]); };
   $("lot").append(zone, msg);
 }
-const pretes = () => lignes.filter(l => l.refs.length);
 const vuesChoisies = () => (M?.vues ?? []).filter(v => cochees.has(v.id));
-function composerSerie(l, v, suite) {
-  const images = [], roles = [], blocs = [v.note];
+const ROLE_PRODUIT = "le produit exact à photographier. Reproduire sa couleur, sa matière, son motif, sa coupe et tous ses détails. Ignorer le fond, la personne, sa tenue et sa pose";
+function decrireArticle(a, joindre, blocs) {
+  joindre(a.refs, ROLE_PRODUIT);
+  blocs.push(`Produit : ${a.nom||"voir photos"}. ${a.detail}`.trim());
+  if (a.modele) {
+    // Sans tissu ni précision, les photos du modèle montrent aussi la bonne couleur
+    const seul = !a.refs.length && !a.tissu && !a.couleur && !a.detail;
+    blocs.push(`Construction : ${a.modele.nom}. ${a.modele.note}`);
+    joindre(a.modele.images, seul ? ROLE_PRODUIT : "la construction du modèle (ceinturage, plis, finitions). Ne pas copier sa couleur ni sa matière");
+  }
+  if (a.tissu) { blocs.push(`Tissu : ${a.tissu.nom}. ${a.tissu.note}`); joindre(a.tissu.images, TYPES.tissus.consigne); }
+  if (a.couleur) blocs.push(`Tissu, couleur et matière du produit : ${a.couleur}.`);
+}
+// La photo est livrée recadrée : on demande de la marge là où l'image sera coupée
+function marge(format, recadrage) {
+  if (!recadrage || recadrage === format) return [];
+  const k = t => t.split(":")[0]/t.split(":")[1];
+  return [`Cadrage : laisser de l'espace vide ${k(recadrage) > k(format) ? "en haut et en bas" : "à gauche et à droite"}, car la photo sera recadrée en ${recadrage}. Rien d'important près de ces bords.`];
+}
+function composerSerie(a, v, suite) {
+  const images = [], roles = [], blocs = [v.note, ...marge($("format").value, $("recadrage").value)], tenue = $("tenueSerie").value.trim() || M.tenue.trim();
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
-  joindre(l.refs, "le produit exact à photographier. Reproduire sa couleur, sa matière, son motif, sa coupe et tous ses détails. Ignorer le fond, la personne, sa tenue et sa pose");
-  blocs.push(`Produit : ${l.nom.value.trim()||"voir photos"}. ${l.detail.value.trim()}`.trim());
-  const modele = M.produits.find(x => x.id === l.modele.value);
-  if (modele) { blocs.push(`Construction : ${modele.nom}. ${modele.note}`); joindre(modele.images, "la construction du modèle (ceinturage, plis, finitions). Ne pas copier sa couleur ni sa matière"); }
+  decrireArticle(a, joindre, blocs);
   const qui = v.porte && M.mannequins.find(x => x.id === $("mannequinSerie").value);
   if (qui) { blocs.push(`Mannequin : ${qui.nom}. ${qui.note}`); joindre(qui.images, TYPES.mannequins.consigne); }
-  if (v.porte && M.tenue.trim()) blocs.push("Tenue, identique sur toutes les vues : "+M.tenue.trim());
+  if (v.porte && tenue) blocs.push("Tenue, identique sur toutes les vues : "+tenue);
   if (v.porte && !suite) joindre(M.fond, "le fond de studio. Reprendre exactement sa couleur, sa lumière et son ombre au sol. Ignorer le vêtement et le cadrage");
   joindre(v.images, "exemple de cadrage, de fond et de lumière seulement. Ne pas copier le vêtement");
   if (M.regles) blocs.push("Règles :\n"+M.regles);
@@ -591,18 +803,23 @@ function remplir() {
 $("remplir").onclick = remplir;
 const remplies = () => photos.filter(p => p.texte.value.trim());
 
-function composer(p, suite) {
-  const d = daCourante(), images = [], lignes = [], blocs = [p.texte.value.trim()];
+function composer(p, suite, a) {
+  const d = daCourante(), images = [], lignes = [], blocs = [p.texte.value.trim(), ...marge($("format").value, $("recadrage").value)];
   for (const [t,T] of Object.entries(TYPES)) {
+    if (a && (t === "produits" || t === "tissus" && (a.tissu || a.couleur || a.refs.length))) continue;
     const r = M?.[t].find(x => x.id === p[t].value); if (!r) continue;
     r.images.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ${T.consigne}.`); });
     blocs.push(`${T.un} : ${r.nom}. ${r.note}`.trim());
+  }
+  if (a) {
+    decrireArticle(a, (liste, role) => liste.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ${role}.`); }), blocs);
+    blocs.push("Ce produit remplace tout autre pantalon, vêtement principal ou tissu cité dans la description de la photo.");
   }
   p.refs.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : autre référence pour cette photo.`); });
   (d?.images ?? []).forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ambiance seulement (décor, lumière, couleurs, grain). Ne pas copier la pose ni les vêtements.`); });
   // La photo de référence est jointe en dernier, au moment du lancement
   if (suite) lignes.push(`Image ${images.length+1} : la première photo de cette série, prise le même jour. Reprendre exactement le même lieu ou le même studio, la même lumière, le même étalonnage, les mêmes noirs et le même grain. Si le mannequin est le même, garder son visage. Ne copier ni la pose, ni le cadrage, ni les vêtements : ils sont décrits plus haut.`);
-  if (p.couleur.value.trim()) blocs.push("Couleur ou matière du vêtement : "+p.couleur.value.trim()+".");
+  if (p.couleur.value.trim() && !(a && (a.tissu || a.couleur || a.refs.length || a.detail))) blocs.push("Couleur ou matière du vêtement : "+p.couleur.value.trim()+".");
   if (d?.ambiance) blocs.push("Direction artistique, identique sur toute la série :\n"+d.ambiance);
   if (M?.regles) blocs.push("Règles :\n"+M.regles);
   if (lignes.length) blocs.push("Rôle des images jointes :\n"+lignes.join("\n"));
@@ -739,12 +956,12 @@ ${$("intention").value.trim() ? "\nIntention de la marque : "+$("intention").val
 Réponds en français, uniquement avec ce JSON :
 {"styles":[{"nom":"nom court et évocateur","images":[numéros],"camera":"","lumiere":"","couleurs":"","grain":"","cadrages":"","poses":"","decors":"","stylisme":"","eviter":"","scenes":[{"texte":"","couleur":"couleur et matière du vêtement","mannequin":numéro,"vetement":numéro}]}],"remarque":"une phrase utile sur la cohérence des images"}`;
 }
-async function demanderTexte(cle, texte, images) {
-  const corps = JSON.stringify({contents:[{role:"user",parts:[{text:texte}, ...images.map(u => ({inline_data:{mime_type:u.slice(5,u.indexOf(";")),data:u.slice(u.indexOf(",")+1)}}))]}], generationConfig:{responseMimeType:"application/json"}});
+async function demanderTexte(cle, texte, images, rapide) {
+  const corps = court => JSON.stringify({contents:[{role:"user",parts:[{text:texte}, ...images.map(u => ({inline_data:{mime_type:u.slice(5,u.indexOf(";")),data:u.slice(u.indexOf(",")+1)}}))]}], generationConfig:{responseMimeType:"application/json",...(court ? {thinkingConfig:{thinkingLevel:"low"}} : {})}});
   for (let essai = 0;; essai++) {
     let r, brut;
     try {
-      r = await fetch(BASE+"models/"+MODELE_ANALYSE+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":cle},body:corps});
+      r = await fetch(BASE+"models/"+MODELE_ANALYSE+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":cle},body:corps(rapide)});
       brut = await r.text();
     } catch (e) { const d = await diagnostic(cle); throw new Error(d.ok ? "La connexion à Google a été coupée. Réessaie." : d.msg); }
     if (r.ok) {
@@ -752,6 +969,7 @@ async function demanderTexte(cle, texte, images) {
       if (!t) throw new Error("Google n'a pas répondu à ces images. Motif : "+(JSON.parse(brut).promptFeedback?.blockReason ?? c?.finishReason ?? "inconnu"));
       return t;
     }
+    if (r.status === 400 && rapide) { rapide = false; continue; }
     if ((r.status === 429 || r.status === 503) && essai < 2) { await pause(6000*(essai+1)); continue; }
     throw new Error(expliquer(r.status, detailErreur(brut)));
   }
@@ -791,6 +1009,46 @@ $("analyser").onclick = async () => {
   $("analyser").disabled = false;
 };
 
+// ---------- Contrôle automatique ----------
+const reduire = async (u, max) => preparer(new Blob([Uint8Array.from(atob(u.slice(u.indexOf(",")+1)), c => c.charCodeAt(0))],{type:u.slice(5,u.indexOf(";"))}), max);
+const consigneControle = (j, n) => `Tu contrôles une photo de mode générée par IA avant sa mise en ligne. Les images 1 à ${n} sont les références, dans l'ordre de la commande. L'image ${n+1} est le résultat à contrôler.
+
+Commande donnée au générateur :
+"""
+${j.brief ?? j.texte}
+"""${j.demande ? `\n\nCorrection demandée ensuite, qui l'emporte sur la commande : ${j.demande}` : ""}
+
+Compare le résultat aux références et aux règles : construction du vêtement (ceinturage, boucles, boutons, passants, poches, plis, revers), largeur de jambe, hauteur de taille, couleur et motif, ce qui cache le produit, cohérence avec la photo de référence de la série s'il y en a une, anatomie, texte ou logo.
+- Signale seulement un défaut clairement visible. Dans le doute, ne le signale pas.
+- Ne signale pas ce que l'angle ou le cadrage demandé empêche de voir, ni ce que les références ne montrent pas.
+- 4 défauts au maximum, du plus gênant au moins gênant. Aucun défaut : liste vide.
+- "grave" vaut true si le vêtement montré n'est pas le bon ou si la photo est inutilisable sans correction.
+- "correction" est un ordre court pour le générateur, par exemple « Jambe plus large et droite jusqu'à l'ourlet ».
+
+Réponds en français, en JSON : {"points":[{"defaut":"…","correction":"…","grave":false}]}`;
+async function controler(x, cle) {
+  const j = await lireJob(x); if (!j) return;
+  const dire = c => { x.controle = c; dessinerCarte(x); if (ouverte === x && $("vue").open) montrerControle(x, true); };
+  dire({etat:"encours"});
+  try {
+    const images = [...await Promise.all(j.refs.map(u => reduire(u, 1024))), await preparer(x.blob, 1600)];
+    const t = await demanderTexte(cle, consigneControle(j, j.refs.length), images, true), rep = JSON.parse(t.replace(/^```(json)?|```$/g,"").trim());
+    const liste = Array.isArray(rep) ? rep : rep.points; if (!Array.isArray(liste)) throw new Error("réponse illisible");
+    dire({etat:"fini", points:liste.filter(p => typeof p?.defaut === "string" && p.defaut.trim()).slice(0,4).map(p => ({defaut:p.defaut.trim(), correction:typeof p.correction === "string" ? p.correction.trim() : "", grave:p.grave === true}))});
+  } catch (e) { dire({etat:"erreur", message:e.message}); }
+  if (galerie.includes(x)) await enregistrer(x).catch(() => {});
+}
+const resumeControle = x => { const c = x.controle; if (!c) return ""; if (c.etat === "encours") return "Contrôle…"; if (c.etat === "erreur") return "Non contrôlée"; return c.points.length ? `${c.points.length} défaut${c.points.length>1?"s":""} à voir` : "Contrôle OK"; };
+function montrerControle(x, garderTexte) {
+  const c = x.controle, points = c?.points ?? [];
+  noter("vueControle", !c ? "Pas encore contrôlée." : c.etat === "encours" ? "Contrôle en cours…" : c.etat === "erreur" ? "Le contrôle n'a pas marché. Détail : "+c.message
+    : points.length ? "La correction est déjà écrite plus bas. Relis-la avant de lancer." : "Aucun défaut repéré. Jette quand même un œil : le contrôle peut en rater.", c?.etat === "erreur");
+  $("vuePoints").replaceChildren(...points.map(p => el("li",{}, p.defaut, ...(p.grave ? [el("strong",{textContent:" (important)"})] : []))));
+  $("vueControler").disabled = c?.etat === "encours"; $("vueControler").textContent = `${c?.etat === "fini" ? "Contrôler à nouveau" : "Contrôler cette photo"} (environ ${dollars(prixControle())})`;
+  // Ce que la personne est en train d'écrire n'est jamais remplacé
+  if (!garderTexte || !$("vueQuoi").value.trim()) $("vueQuoi").value = points.map(p => p.correction).filter(Boolean).join("\n");
+}
+
 // ---------- Galerie : photos gardées dans le navigateur ----------
 // Une photo : {id, marque, lot, ordre, date, titre, da, nom, fav, parent, blob} dans "images",
 // et ses réglages {id, job} dans "travaux", lus seulement quand on la corrige.
@@ -799,8 +1057,14 @@ const quand = t => new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"shor
 const visibles = () => galerie.filter(x => x.marque === (M?.id ?? "") && (!favorites || x.fav)).sort((a,b) => b.lot-a.lot || a.ordre-b.ordre);
 const adresse = x => x.url ??= URL.createObjectURL(x.blob);
 const fichier = x => x.nom+(x.blob.type.includes("jpeg") ? ".jpg" : x.blob.type.includes("webp") ? ".webp" : ".png");
-const telecharger = x => el("a",{href:adresse(x),download:fichier(x)}).click();
-const enregistrer = x => { const {id,marque,lot,ordre,date,titre,da,nom,fav,parent,blob} = x; return requete("readwrite", s => s.put({id,marque,lot,ordre,date,titre,da,nom,fav,parent,blob}), "images"); };
+async function telecharger(x, brut) {
+  if (!x.recadrage || brut) return el("a",{href:adresse(x),download:fichier(x)}).click();
+  const [l,h] = x.recadrage.split(":").map(Number), bmp = await createImageBitmap(x.blob), L = Math.min(bmp.width, Math.round(bmp.height*l/h)), H = Math.min(bmp.height, Math.round(bmp.width*h/l));
+  const c = el("canvas",{width:L,height:H}); c.getContext("2d").drawImage(bmp, Math.round((bmp.width-L)/2), Math.round((bmp.height-H)/2), L, H, 0, 0, L, H);
+  const url = URL.createObjectURL(await new Promise(ok => c.toBlob(ok,"image/jpeg",.95)));
+  el("a",{href:url,download:`${x.nom}_${l}x${h}.jpg`}).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+const enregistrer = x => { const {id,marque,lot,ordre,date,titre,da,nom,fav,parent,recadrage,blob} = x, controle = x.controle?.etat === "encours" ? null : x.controle ?? null; return requete("readwrite", s => s.put({id,marque,lot,ordre,date,titre,da,nom,fav,parent,recadrage,controle,blob}), "images"); };
 async function effacer(x) {
   galerie.splice(galerie.indexOf(x),1); if (x.url) URL.revokeObjectURL(x.url);
   if (x.etat === "fini") for (const nom of ["images","travaux"]) await requete("readwrite", s => s.delete(x.id), nom).catch(() => {});
@@ -815,7 +1079,8 @@ function dessinerCarte(x) {
     const voir = el("button",{type:"button"}, el("img",{src:adresse(x),alt:x.titre,loading:"lazy"})); voir.setAttribute("aria-label","Agrandir "+x.titre); voir.onclick = () => ouvrirVue(x);
     const fav = el("button",{type:"button",className:"etoile",textContent:x.fav ? "★" : "☆"}); fav.setAttribute("aria-label","Favorite"); fav.setAttribute("aria-pressed",!!x.fav); fav.onclick = () => basculerFav(x);
     cadre.append(voir, fav);
-    if (x.job?.suite?.length && !x.job.auto && !x.job.lancee) x.carte.append(el("div",{className:"rang"}, boutonSuite(x)));
+    const avis = resumeControle(x); if (avis) cadre.append(el("div",{className:"avis"+(x.controle.points?.length ? " alerte" : ""),textContent:avis}));
+    if (x.job?.suite?.length && (!x.job.auto || x.retenue) && !x.job.lancee) x.carte.append(el("div",{className:"rang"}, boutonSuite(x)));
   } else cadre.append(el("div",{className:"texte"+(x.etat === "erreur" ? " erreur" : ""),textContent:{attente:"En attente",encours:"En cours…",annulee:"Annulée"}[x.etat] ?? x.message}));
   if (x.etat === "erreur" || x.etat === "annulee") {
     const re = el("button",{type:"button",className:"petit",textContent:"Réessayer"}), ok = el("button",{type:"button",className:"petit discret",textContent:"Retirer"});
@@ -841,10 +1106,10 @@ const enDataUrl = blob => new Promise((ok,ko) => { const l = new FileReader(); l
 async function lireJob(x) { return x.job ??= (await requete("readonly", s => s.get(x.id), "travaux").catch(() => null))?.job ?? null; }
 function boutonSuite(x) {
   const j = x.job, nb = j.suite.length, b = el("button",{type:"button",className:"principal petit"});
-  b.textContent = `${j.auto || j.lancee ? "Refaire les autres d'après cette photo" : "Valider et lancer les autres"} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
+  b.textContent = `${(j.auto && !x.retenue) || j.lancee ? "Refaire les autres d'après cette photo" : "Valider et lancer les autres"} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
   b.onclick = async () => {
-    const cle = cleOuRien(); if (!cle) return;
-    b.disabled = true; const refaire = j.auto || j.lancee; j.lancee = true;
+    const cle = cleOuRien(); if (!cle || depasse(nb,j.modele,j.taille)) return;
+    b.disabled = true; const refaire = (j.auto && !x.retenue) || j.lancee; j.lancee = true;
     lancerSuite(x, await enDataUrl(x.blob), cle, refaire); garderJob(x); dessinerCarte(x); if ($("vue").open) $("vue").close();
   };
   return b;
@@ -858,7 +1123,7 @@ async function ouvrirVue(x) {
   $("avant").disabled = i <= 0; $("apres").disabled = i < 0 || i >= v.length-1;
   $("avant").onclick = () => ouvrirVue(v[i-1]); $("apres").onclick = () => ouvrirVue(v[i+1]);
   $("vueOriginal").onclick = () => { original = !original; $("vueImg").src = adresse(original ? parent : x); $("vueOriginal").textContent = original ? "Voir la correction" : "Voir l'original"; };
-  $("vueQuoi").value = ""; noter("vueMsg",""); $("vueSuite").replaceChildren(); $("vuePuces").replaceChildren(...(M?.corrections ?? "").split("\n").map(t => t.trim()).filter(Boolean).map(t => {
+  montrerControle(x); $("vueTelBrut").hidden = !x.recadrage; $("vueTel").textContent = x.recadrage ? `Télécharger en ${x.recadrage}` : "Télécharger"; noter("vueMsg",""); $("vueSuite").replaceChildren(); $("vuePuces").replaceChildren(...(M?.corrections ?? "").split("\n").map(t => t.trim()).filter(Boolean).map(t => {
     const b = el("button",{type:"button",className:"puce",textContent:t}), q = $("vueQuoi");
     b.onclick = () => { q.value = q.value.trim() ? q.value.trim()+". "+t : t; }; return b;
   }));
@@ -873,15 +1138,17 @@ $("vueCorriger").onclick = async () => {
   const x = ouverte, demande = $("vueQuoi").value.trim(); if (!demande) return $("vueQuoi").focus();
   const cle = cleOuRien(); if (!cle) return;
   const j = await lireJob(x), n = galerie.filter(y => y.parent === x.id).length+1;
-  empiler([{...j, cle, auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
+  empiler([{...j, cle, brief:j.brief ?? j.texte, demande, auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
     images:[await enDataUrl(x.blob), ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. Les images suivantes sont les références d'origine, à respecter.\n\nÀ corriger, et rien d'autre :\n"+demande+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
   $("vue").close(); filtrer(false); $("blocResultats").scrollTo({top:0,behavior:"smooth"});
 };
 $("vueFav").onclick = () => { basculerFav(ouverte); $("vueFav").textContent = ouverte.fav ? "★ Favorite" : "☆ Favorite"; };
 $("vueTel").onclick = () => telecharger(ouverte);
+$("vueTelBrut").onclick = () => telecharger(ouverte, true);
+$("vueControler").onclick = () => { const cle = cleOuRien(); if (cle) controler(ouverte, cle); };
 $("fermerVue").onclick = () => $("vue").close();
 deuxClics($("vueSuppr"), async () => { await effacer(ouverte); $("vue").close(); afficherGalerie(); });
-for (const id of ["vue","blocCle"]) $(id).addEventListener("click", e => { if (e.target === $(id)) $(id).close(); });
+for (const id of ["vue","blocCle","blocCommande"]) $(id).addEventListener("click", e => { if (e.target === $(id)) $(id).close(); });
 $("vue").addEventListener("keydown", e => {
   if (e.target.tagName === "TEXTAREA") return;
   if (e.key === "ArrowLeft" && !$("avant").disabled) $("avant").click();
@@ -893,11 +1160,22 @@ const file = []; let actifs = 0, arret = null, stats = {total:0,finies:0,ok:0};
 const prix = (modele,taille) => MODELES[modele].prix[taille];
 function maj() {
   photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
-  const n = (mode === "serie" ? pretes().length * vuesChoisies().length : mode === "edito" ? remplies().length : 0) * +$("versions").value;
+  const a = mode === "marque" ? 0 : articles().length, v = mode === "serie" ? vuesChoisies().length : mode === "edito" ? remplies().length : 0;
+  const n = v * (mode === "edito" ? Math.max(1,a) : a) * +$("versions").value, cout = n*prixPhoto($("modele").value,$("taille").value);
+  noter("prixControle", `(environ ${dollars(prixControle())} par photo)`);
   $("lancer").disabled = !n; $("validerEdito").disabled = !$("chaine").checked;
-  $("resumeReglages").textContent = [MODELES[$("modele").value]?.nom, $("format").value, $("taille").value, $("versions").value+" version"+($("versions").value > 1 ? "s" : "")].join(", ");
-  if (!arret) $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${dollars(n*prix($("modele").value,$("taille").value))}`
-    : mode === "marque" ? "Tout s'enregistre au fur et à mesure" : mode === "edito" ? "Décris au moins une photo" : pretes().length ? "Coche au moins une vue" : "Dépose au moins une photo de produit";
+  $("resumeReglages").textContent = [MODELES[$("modele").value]?.nom, $("format").value, $("taille").value, $("versions").value+" version"+($("versions").value > 1 ? "s" : ""), `plafond ${dollars(plafond())}`].join(", ");
+  if (!arret) $("total").textContent = n ? `${detailTotal(a,v)}${n} image${n>1?"s":""}, environ ${dollars(cout)}${cout > plafond() ? `. Au-dessus de ton plafond de ${dollars(plafond())}` : ""}`
+    : mode === "marque" ? "Tout s'enregistre au fur et à mesure" : mode === "edito" ? "Décris au moins une photo" : a ? "Coche au moins une vue" : "Choisis au moins un modèle";
+}
+const prixControle = () => Date.now() < Date.UTC(2027,0,1) ? .015 : .03; // estimation, le tarif de Google double en 2027
+const prixPhoto = (modele,taille) => prix(modele,taille)+($("controle").checked ? prixControle() : 0);
+const plafond = () => Math.max(0, +$("plafond").value || 0);
+const detailTotal = (a,v) => a > 1 || mode === "edito" && a ? `${a} produit${a>1?"s":""} × ${v} ${mode === "edito" ? "scène" : "vue"}${v>1?"s":""} : ` : "";
+// Rend vrai, et le dit, si le lancement dépasse le plafond choisi dans les réglages
+function depasse(nb, modele, taille) {
+  const cout = nb*prixPhoto(modele,taille); if (cout <= plafond()+1e-9) return false;
+  refuser(`${nb} images, environ ${dollars(cout)} : c'est plus que ton plafond de ${dollars(plafond())}. Retire des photos ou change le plafond dans Réglages.`); $("reglages").open = true; return true;
 }
 const refuser = t => { $("total").textContent = t; };
 function cleOuRien() {
@@ -909,7 +1187,7 @@ function empiler(jobs) {
   if (!arret) { arret = new AbortController(); stats = {total:0,finies:0,ok:0}; }
   $("stop").hidden = false; stats.total += jobs.length;
   for (const j of jobs) {
-    const x = {id:nouvelId(), marque:M?.id ?? "", lot:j.lot, ordre:j.ordre, titre:j.titre, da:j.da ?? "", nom:j.nom, parent:j.parent ?? "", fav:false, etat:"attente", job:j};
+    const x = {id:nouvelId(), marque:M?.id ?? "", lot:j.lot, ordre:j.ordre, titre:j.titre, da:j.da ?? "", recadrage:j.recadrage ?? "", nom:j.nom, parent:j.parent ?? "", fav:false, etat:"attente", job:j};
     dessinerCarte(x); galerie.push(x); file.push(x);
   }
   afficherGalerie(); etat();
@@ -937,7 +1215,7 @@ async function travailler() {
   }
   if (--actifs === 0) {
     arret = null; $("stop").hidden = true; $("avance").hidden = true; document.title = "Studio"; maj();
-    $("total").textContent = `Terminé : ${stats.ok} image${stats.ok>1?"s":""} sur ${stats.total}`;
+    $("total").textContent = `Terminé : ${stats.ok} image${stats.ok>1?"s":""} sur ${stats.total}${galerie.some(x => x.retenue && !x.job?.lancee && x.marque === M?.id) ? ". Un défaut important est à voir avant de lancer la suite" : ""}`;
   }
 }
 // La clé Google n'est jamais enregistrée avec les photos
@@ -946,23 +1224,27 @@ const garderJob = x => requete("readwrite", s => s.put({id:x.id, job:sansCle(x.j
 async function montrer(x, img) {
   const mime = /^image\/(png|jpeg|webp)$/.test(img.mime_type) ? img.mime_type : "image/png", cle = x.job.cle;
   x.blob = new Blob([Uint8Array.from(atob(img.data), c => c.charCodeAt(0))],{type:mime}); x.date = Date.now(); x.etat = "fini";
-  if ($("autoTel").checked) telecharger(x);
+  if ($("autoTel").checked) telecharger(x).catch(() => {});
   try { await enregistrer(x); await garderJob(x); }
-  catch (e) { telecharger(x); noter("msgMarque","La galerie n'a pas pu garder une photo, elle a été téléchargée. Efface des photos pour faire de la place. Détail : "+e.message, true); }
+  catch (e) { telecharger(x, true); noter("msgMarque","La galerie n'a pas pu garder une photo, elle a été téléchargée. Efface des photos pour faire de la place. Détail : "+e.message, true); }
   dessinerCarte(x); afficherGalerie();
-  if (x.job.suite?.length && x.job.auto) lancerSuite(x, `data:${mime};base64,${img.data}`, cle);
+  const enchainer = x.job.suite?.length && x.job.auto, avis = $("controle").checked ? controler(x, cle) : null;
+  if (!enchainer) return;
+  // Un gros défaut sur la photo de référence se retrouverait sur toutes les autres : on attend alors une validation
+  await avis;
+  if (x.controle?.points?.some(p => p.grave)) { x.retenue = true; x.job.auto = false; await garderJob(x); dessinerCarte(x); return; }
+  lancerSuite(x, `data:${mime};base64,${img.data}`, cle);
 }
-let confirme = 0;
 $("lancer").onclick = () => {
   const cle = cleOuRien(); if (!cle) return;
   const d = new Date(), h = v => String(v).padStart(2,"0");
   const lot = [slug(M?.nom), slug(daCourante()?.nom), `${d.getFullYear()}-${h(d.getMonth()+1)}-${h(d.getDate())}_${h(d.getHours())}h${h(d.getMinutes())}m${h(d.getSeconds())}`].filter(Boolean).join("_");
   let nombre = 0;
-  const jobs = [], reglages = {cle, regles:M?.regles ?? "", modele:$("modele").value, format:$("format").value, taille:$("taille").value};
+  const jobs = [], choisis = articles(), reglages = {cle, recadrage:$("recadrage").value, regles:M?.regles ?? "", modele:$("modele").value, format:$("format").value, taille:$("taille").value};
   if (mode === "serie") {
     const date = lot.split("_").slice(-2).join("_"), noms = new Map();
-    for (const l of pretes()) {
-      let nom = l.nom.value.trim() || "Produit"; const deja = noms.get(slug(nom)) ?? 0; noms.set(slug(nom), deja+1); if (deja) nom += " "+(deja+1);
+    for (const l of choisis) {
+      let nom = l.nom || "Produit"; const deja = noms.get(slug(nom)) ?? 0; noms.set(slug(nom), deja+1); if (deja) nom += " "+(deja+1);
       const tetes = {};
       for (const v of vuesChoisies()) {
         const suite = v.porte && !!tetes[1], c = composerSerie(l, v, suite), nbRefs = c.images.length + (suite ? 1 : 0);
@@ -975,24 +1257,20 @@ $("lancer").onclick = () => {
         }
       }
     }
-    const cout = nombre*prix(reglages.modele,reglages.taille);
-    if (nombre > 12 && confirme !== nombre) {
-      confirme = nombre; setTimeout(() => { confirme = 0; }, 8000);
-      return refuser(`${nombre} images, environ ${dollars(cout)}. Clique encore sur Générer pour confirmer.`);
-    }
-    confirme = 0;
   } else {
    const tetes = {};
-   for (const p of remplies()) {
-    const suite = $("chaine").checked && !!tetes[1], num = photos.indexOf(p)+1, c = composer(p, suite), nbRefs = c.images.length + (suite ? 1 : 0);
+   for (const a of choisis.length ? choisis : [null]) for (const p of remplies()) {
+    const suite = $("chaine").checked && !!tetes[1], num = photos.indexOf(p)+1, c = composer(p, suite, a), nbRefs = c.images.length + (suite ? 1 : 0);
     if (nbRefs > MAX_REFS) return refuser(`Photo ${num} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
     for (let v = 1; v <= +$("versions").value; v++) {
-      const job = {...reglages, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}${+$("versions").value > 1 ? ", version "+v : ""}`, texte:c.texte, images:c.images, refs:c.images};
+      nombre++;
+      const job = {...reglages, nom:[lot, slug(a?.nom), choisis.length > 1 && "p"+(choisis.indexOf(a)+1), `photo${num}_v${v}`].filter(Boolean).join("_"), titre:`${a ? a.nom+", p" : "P"}hoto ${num}${+$("versions").value > 1 ? ", version "+v : ""}`, texte:c.texte, images:c.images, refs:c.images};
       if (suite) tetes[v].suite.push(job);
       else { tetes[v] ??= job; if ($("chaine").checked) { job.suite = []; job.auto = !$("validerEdito").checked; } jobs.push(job); }
     }
    }
   }
+  if (depasse(nombre, reglages.modele, reglages.taille)) return;
   // Même ordre dans la galerie que dans le formulaire, suites comprises
   const depart = Date.now(); let ordre = 0;
   for (const j of jobs) for (const x of [j, ...(j.suite ?? [])]) { x.lot = depart; x.ordre = ordre++; x.da = mode === "edito" ? daCourante()?.nom ?? "" : ""; }
@@ -1009,12 +1287,15 @@ $("tester").onclick = async () => {
 for (const [id,m] of Object.entries(MODELES)) $("modele").append(el("option",{value:id,textContent:m.nom}));
 for (const t of ["1K","2K","4K"]) $("taille").append(el("option",{textContent:t}));
 $("taille").value = "2K";
-for (const id of ["modele","format","taille","versions"]) $(id).onchange = maj;
-for (const [id,defaut] of [["valider","0"],["validerEdito","0"],["chaine","1"],["autoTel","1"]]) {
+for (const id of ["modele","format","taille","versions","recadrage"]) $(id).onchange = () => { quitterRecette(); maj(); };
+$("plafond").value = lire("plafond") ?? "1"; $("plafond").oninput = () => { garder("plafond", $("plafond").value); maj(); };
+for (const [id,defaut] of [["valider","0"],["validerEdito","0"],["chaine","1"],["autoTel","1"],["controle","1"]]) {
   $(id).checked = (lire(id) ?? defaut) === "1"; $(id).onchange = () => { garder(id, $(id).checked ? "1" : "0"); maj(); };
 }
 $("cle").value = lire("cle") ?? "";
 $("ouvrirCle").onclick = () => $("blocCle").showModal();
+$("ouvrirCommande").onclick = () => { noter("msgCommande",""); $("blocCommande").showModal(); };
+$("fermerCommande").onclick = () => $("blocCommande").close();
 $("fermerCle").onclick = () => $("blocCle").close();
 $("cle").oninput = () => garder("cle", $("cle").value.trim());
 (async () => {
