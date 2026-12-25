@@ -105,7 +105,7 @@ body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([
 .teteGalerie h2{margin-right:auto;font-size:18px}
 #resultats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
 #teteDossier input{flex:1;min-width:150px;margin:0;font-weight:600}#teteDossier select{width:auto;margin:0}
-.dossier{display:block;background:none;padding:0;text-align:left;min-width:0;border-radius:14px}
+.dossier{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:none;padding:0;text-align:left;min-width:0;border-radius:14px}
 .dossier strong{display:block;margin:8px 2px 0;font-size:14px;overflow-wrap:anywhere}.dossier small{display:block;margin:0 2px;color:var(--gris);font-weight:400}
 .planche{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:3px;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#dfe0e4;box-shadow:var(--ombre)}
 .planche img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;min-height:0;display:block}.planche.n1{grid-template-columns:1fr}.planche.n3 img:first-child{grid-row:span 2}
@@ -1273,7 +1273,8 @@ function montrerControle(x, garderTexte) {
 const galerie = []; let filtre = "", dossier = null, ouverte = null, original = false;
 const quand = t => new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 // Un dossier = un produit + Studio ou Édito. Il se remplit seul ; le nom se corrige à la main
-const nomProduit = (modele, matiere) => [modele, (matiere ?? "").split(/[,.;]/)[0].trim()].filter(Boolean).join(" ") || "À classer";
+const nomCourt = t => t.replace(/ de laine(?= |$)/i,"").replace(/ unie?s?$/i,"");
+const nomProduit = (modele, matiere) => nomCourt([modele, (matiere ?? "").split(/[,.;]/)[0].trim()].filter(Boolean).join(" ")) || "À classer";
 const cleDossier = x => plat(x.produit || "À classer")+"|"+(x.genre || "Studio"), nomDossier = x => `${x.produit || "À classer"} · ${x.genre || "Studio"}`;
 function dossiers() {
   const d = new Map(); for (const x of deMarque()) if (x.etat === "fini" && trouvee(x)) { const c = cleDossier(x); d.has(c) ? d.get(c).push(x) : d.set(c,[x]); }
@@ -1285,7 +1286,7 @@ async function classerAnciennes() {
   for (const x of [...galerie]) {
     if (x.etat !== "fini" || x.produit) continue;
     const t = x.titre.replace(/(, correction \d+)+$/,"").replace(/, version \d+$/,""), avec = t.match(/^(.+), (photo \d+|[^,]+)$/i);
-    if (avec) { x.produit = avec[1]; x.genre = /^photo \d+$/i.test(avec[2]) ? "Édito" : "Studio"; }
+    if (avec) { x.produit = nomCourt(avec[1]); x.genre = /^photo \d+$/i.test(avec[2]) ? "Édito" : "Studio"; }
     else if (!x.da) { x.produit = "Essais et poses"; x.genre = "Studio"; }
     else {
       const j = await Stockage.lireJob(x.id).catch(() => null), c = j?.brief ?? j?.texte ?? "", lu = m => c.match(m)?.[1];
@@ -1626,7 +1627,7 @@ $("lancer").onclick = () => {
           nombre++;
           const g = gabaritSuivant(v), c = g ? composerGabarit(l, v, suite, g) : composerSerie(l, v, suite), nbRefs = c.images.length + (suite ? 1 : 0);
           if (nbRefs > MAX_REFS) return refuser(`${nom} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
-          const job = {...reglages, produit:l.nom || "Produit", genre:"Studio", vue:v.id, mannequin:$("mannequinSerie").value, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
+          const job = {...reglages, produit:nomCourt(l.nom || "Produit"), genre:"Studio", vue:v.id, mannequin:$("mannequinSerie").value, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
           (suite === "serie" ? tetes[n].suite : suite ? bases[n].suite : jobs).push(job);
           if (v === socle) { bases[n] = job; job.suite = []; job.auto = true; }
           else if (v.porte && suite !== "serie") { tetes[n] = job; job.suite = []; job.auto = !$("valider").checked; }
@@ -1640,7 +1641,7 @@ $("lancer").onclick = () => {
     if (nbRefs > MAX_REFS) return refuser(`Photo ${num} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
     for (let v = 1; v <= +$("versions").value; v++) {
       nombre++;
-      const job = {...reglages, produit:a?.nom || nomProduit(M?.produits.find(x => x.id === p.produits.value)?.nom, M?.tissus.find(x => x.id === p.tissus.value)?.nom || p.couleur.value), genre:"Édito", nom:[lot, slug(a?.nom), choisis.length > 1 && "p"+(choisis.indexOf(a)+1), `photo${num}_v${v}`].filter(Boolean).join("_"), titre:`${a ? a.nom+", p" : "P"}hoto ${num}${+$("versions").value > 1 ? ", version "+v : ""}`, texte:c.texte, images:c.images, refs:c.images};
+      const job = {...reglages, produit:a?.nom ? nomCourt(a.nom) : nomProduit(M?.produits.find(x => x.id === p.produits.value)?.nom, M?.tissus.find(x => x.id === p.tissus.value)?.nom || p.couleur.value), genre:"Édito", nom:[lot, slug(a?.nom), choisis.length > 1 && "p"+(choisis.indexOf(a)+1), `photo${num}_v${v}`].filter(Boolean).join("_"), titre:`${a ? a.nom+", p" : "P"}hoto ${num}${+$("versions").value > 1 ? ", version "+v : ""}`, texte:c.texte, images:c.images, refs:c.images};
       if (suite) tetes[v].suite.push(job);
       else { tetes[v] ??= job; if ($("chaine").checked) { job.suite = []; job.auto = !$("validerEdito").checked; } jobs.push(job); }
     }
