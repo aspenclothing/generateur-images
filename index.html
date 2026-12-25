@@ -210,7 +210,7 @@ html,body{height:auto}
 </section>
 <section class="serie">
 <h2>2. Les vues</h2>
-<p>Chaque vue cochée est générée pour chaque produit. La première vue portée sert de référence aux autres.</p>
+<p>Chaque vue cochée est générée pour chaque produit. La première vue portée sert de référence aux autres. Garde le gros plan coché : il est fait en premier et les autres vues recopient ses plis.</p>
 <div id="vues" class="coches"></div>
 <div class="grille"><label>Mannequin pour les vues portées <select id="mannequinSerie"></select></label></div>
 <label class="champ">Tenue (facultatif) <input id="tenueSerie" placeholder="Vide : une tenue de la fiche, différente à chaque produit"></label>
@@ -913,10 +913,11 @@ deuxClics($("viderSerie"), viderSerie);
   $("lot").append(zone, msg);
 }
 const vuesChoisies = () => (M?.vues ?? []).filter(v => cochees.has(v.id));
-const ROLE_SILHOUETTE = "la silhouette à reproduire, en priorité absolue, pour un homme comme pour une femme. Copier exactement la hauteur de taille (le haut du pantalon arrive à la même hauteur sur le corps, nettement au-dessus du nombril, buste court et jambes très longues) et la largeur de jambe jusqu'à l'ourlet. Ne copier ni les plis, ni le tissu, ni la couleur, ni le motif, ni le ceinturage, ni la tenue, ni la personne, ni la pose, ni le cadrage, ni le décor, ni la lumière";
+const ROLE_SILHOUETTE = "la silhouette à reproduire, volontairement floue et grise, en priorité absolue, pour un homme comme pour une femme. Copier exactement la hauteur de taille (le haut du pantalon arrive à la même hauteur sur le corps, nettement au-dessus du nombril, buste court et jambes très longues) et la largeur de jambe jusqu'à l'ourlet. Ne copier ni les plis, ni le tissu, ni la couleur, ni le motif, ni le ceinturage, ni la tenue, ni la personne, ni la pose, ni le cadrage, ni le décor, ni la lumière";
 const ROLE_PLIS = "la référence des plis du pantalon. Copier exactement, sur chaque jambe, le nombre de plis, leur place, leur profondeur et leur sens. Elle l'emporte sur les plis de toutes les autres images, guide de pose et silhouette compris. N'en copier que les plis : ni le tissu, ni la couleur, ni le ceinturage, ni le cadrage";
 // Inutile de dos, et la photo du produit lui-même passe avant
-const refPlisPour = (v, refs) => /\bdos\b/i.test(v?.nom ?? "") || refs?.length ? [] : M?.refPlis ?? [];
+const vueDos = v => /\bdos\b/i.test(v?.nom ?? "");
+const refPlisPour = (v, refs) => vueDos(v) || refs?.length ? [] : M?.refPlis ?? [];
 const ROLE_PRODUIT = "le produit exact à photographier. Reproduire sa couleur, sa matière, son motif, sa coupe et tous ses détails. Ignorer le fond, la personne, sa tenue et sa pose";
 function decrireArticle(a, joindre, blocs) {
   joindre(a.refs, ROLE_PRODUIT);
@@ -959,14 +960,19 @@ function gabaritSuivant(v) {
   const l = gabaritsDe(v); if (!l.length) return null;
   const cle = "tour_"+M.id+v.id, n = +lire(cle) || 0; garder(cle, n+1); return l[n % l.length];
 }
-// Le gabarit ne donne que la pose. Retouché directement, il laissait ses plis et une matière artificielle : on l'envoie donc petit, flou et gris
-const guides = new Map();
-async function guideDePose(g) {
-  const u = g.images[0]; if (guides.has(u)) return guides.get(u);
+// Gabarits et silhouette ne donnent que la pose, la hauteur de taille et la largeur de jambe. Nets, ils imposaient aussi leurs plis
+// et une matière artificielle, même quand on demandait le contraire : on les envoie donc petits, flous et gris
+const flous = new Map();
+async function flouter(u) {
+  if (flous.has(u)) return flous.get(u);
   const b = await createImageBitmap(await (await fetch(u)).blob()), k = Math.min(1, 640/Math.max(b.width,b.height)), c = el("canvas",{width:Math.round(b.width*k),height:Math.round(b.height*k)}), x = c.getContext("2d");
-  x.filter = "blur(2px) grayscale(1)"; x.drawImage(b,0,0,c.width,c.height); b.close?.();
-  const v = c.toDataURL("image/jpeg",.85); guides.set(u, v); return v;
+  x.filter = "blur(5px) grayscale(1)"; x.drawImage(b,0,0,c.width,c.height); b.close?.();
+  const v = c.toDataURL("image/jpeg",.85); flous.set(u, v); return v;
 }
+const silhouettes = () => (M?.silhouette ?? []).map(u => flous.get(u) ?? u);
+// Le gros plan passe en premier : ses plis sont assez grands pour être justes, et les vues en pied les recopient
+const estGrosPlan = v => v.porte && /gros plan|détail/i.test(v.nom);
+const vuesEnOrdre = () => { const l = vuesChoisies(); return [...l.filter(estGrosPlan), ...l.filter(v => !estGrosPlan(v))]; };
 const MATIERE = "Matière du vêtement : vraie et fine, armure lisible de près, tombé lourd et naturel, ombres et plis de tissu propres à cette photo. Aucun motif en boucles ou en vermicelles, aucun aspect plastique.";
 const phraseMains = {hors:"Les mains sont hors des poches", une:"Une seule main est dans une poche, comme sur le guide", deux:"Les deux mains sont dans les poches, comme sur le guide"};
 function composerSerie(a, v, suite, pose) {
@@ -975,7 +981,7 @@ function composerSerie(a, v, suite, pose) {
   const images = [], roles = [], blocs = [note, ...marge($("format").value, $("recadrage").value)], tenue = a.tenue ?? "";
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   if (M.regles) blocs.push("Règles à respecter avant tout :\n"+M.regles);
-  if (v.porte) { blocs.push(...lumiereSuivante()); joindre(M.silhouette, ROLE_SILHOUETTE); }
+  if (v.porte) { blocs.push(...lumiereSuivante()); joindre(silhouettes(), ROLE_SILHOUETTE); }
   decrireArticle(a, joindre, blocs); joindre(refPlisPour(v, a.refs), ROLE_PLIS);
   const qui = v.porte && M.mannequins.find(x => x.id === $("mannequinSerie").value);
   if (qui) { blocs.push(`Mannequin : ${qui.nom}. ${qui.note}`); joindre(qui.images, TYPES.mannequins.consigne); }
@@ -991,6 +997,7 @@ function composerSerie(a, v, suite, pose) {
   if (suite === "produit") roles.push(`Image ${images.length+1} : la photo de ce même vêtement, prise seule le même jour. C'est le vêtement exact à montrer : même coupe, même largeur de jambe du haut jusqu'à l'ourlet, même longueur, même ourlet, même couleur, même matière, mêmes détails. Ne pas copier son cadrage.`);
   else if (suite) {
     roles.push(`Image ${images.length+1} : la photo de référence de cette série, prise pendant la même séance. Garder exactement la même personne, le même haut, les mêmes souliers, le même fond, la même lumière, et le même pantalon ou vêtement : même largeur, même longueur, même couleur, mêmes détails. Seuls l'angle et le cadrage changent.`);
+    if (!vueDos(v)) blocs.push(`Le devant du pantalon est exactement celui de l'image ${images.length+1} : mêmes plis, au même départ, à la même place, dans le même sens et de la même longueur, simplement vus d'un autre angle ou de plus loin. Même braguette, même ceinturage.`);
   }
   blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
   return {texte:blocs.join("\n\n"), images};
@@ -1018,7 +1025,7 @@ const remplies = () => photos.filter(p => p.texte.value.trim());
 function composer(p, suite, a) {
   const d = daCourante(), images = [], lignes = [], blocs = [p.texte.value.trim(), ...marge($("format").value, $("recadrage").value)];
   if (M?.regles) blocs.push("Règles à respecter avant tout :\n"+M.regles);
-  (M?.silhouette ?? []).forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ${ROLE_SILHOUETTE}.`); });
+  silhouettes().forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ${ROLE_SILHOUETTE}.`); });
   for (const [t,T] of Object.entries(TYPES)) {
     if (a && (t === "produits" || t === "tissus" && (a.tissu || a.couleur || a.refs.length))) continue;
     const r = M?.[t].find(x => x.id === p[t].value); if (!r) continue;
@@ -1632,6 +1639,7 @@ async function montrer(x, img) {
 let prepare = false;
 $("lancer").onclick = async () => { if (prepare) return; prepare = true; try { await lancer(); } finally { prepare = false; } };
 async function lancer() {
+  await Promise.all((M?.silhouette ?? []).map(flouter));
   const cle = cleOuRien(); if (!cle) return;
   const d = new Date(), h = v => String(v).padStart(2,"0");
   const lot = [slug(M?.nom), slug(daCourante()?.nom), `${d.getFullYear()}-${h(d.getMonth()+1)}-${h(d.getDate())}_${h(d.getHours())}h${h(d.getMinutes())}m${h(d.getSeconds())}`].filter(Boolean).join("_");
@@ -1644,12 +1652,12 @@ async function lancer() {
       // Sans photo du produit, la première vue sans mannequin fixe le vêtement pour toutes les autres.
       // Puis la première vue portée fixe la personne, la tenue et le fond pour les autres vues portées.
       l.tenue = tenueSuivante();
-      const vues = vuesChoisies(), socle = l.refs.length ? null : vues.find(v => !v.porte) ?? null, bases = {}, tetes = {};
+      const vues = vuesEnOrdre(), socle = l.refs.length ? null : vues.find(v => !v.porte) ?? null, bases = {}, tetes = {};
       for (const v of socle ? [socle, ...vues.filter(x => x !== socle)] : vues) {
         const suite = v.porte && tetes[1] ? "serie" : v !== socle && bases[1] ? "produit" : "";
         for (let n = 1; n <= +$("versions").value; n++) {
           nombre++;
-          const g = gabaritSuivant(v), c = composerSerie(l, v, suite, g && {image:await guideDePose(g), nom:g.nom, mains:g.mains}), nbRefs = c.images.length + (suite ? 1 : 0);
+          const g = gabaritSuivant(v), c = composerSerie(l, v, suite, g && {image:await flouter(g.images[0]), nom:g.nom, mains:g.mains}), nbRefs = c.images.length + (suite ? 1 : 0);
           if (nbRefs > MAX_REFS) return refuser(`${nom} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
           const job = {...reglages, produit:nomCourt(l.nom || "Produit"), genre:"Studio", vue:v.id, mannequin:$("mannequinSerie").value, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
           (suite === "serie" ? tetes[n].suite : suite ? bases[n].suite : jobs).push(job);
