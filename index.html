@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Générateur d'images Aspen</title>
+<style>
+:root{--vert:#1f4a37;--texte:#1d1d1f;--gris:#6a6a70;--trait:#d9d9de;--fond:#f2f2f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:28px 16px 120px}
+h1{font-size:26px;margin:0 0 20px}
+h2{font-size:18px;margin:0 0 4px}
+section{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px}
+p{margin:0 0 12px;color:var(--gris);font-size:14px}
+label{display:block;font-size:14px;font-weight:600}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--trait);border-radius:10px;background:#fff;color:inherit;margin-top:4px}
+textarea{min-height:92px;resize:vertical}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:11px 16px;background:#e6e6eb;color:var(--texte);cursor:pointer}
+button.principal{background:var(--vert);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #7fb59c;outline-offset:2px}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.depot{border:2px dashed var(--trait);border-radius:12px;padding:14px;text-align:center;color:var(--gris);font-size:14px;cursor:pointer;margin-top:10px;font-weight:400}
+.depot.survol{border-color:var(--vert);color:var(--vert)}
+.depot input{position:absolute;width:1px;height:1px;opacity:0;padding:0}
+.depot:focus-within{outline:3px solid #7fb59c}
+.vignettes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vignettes button{padding:0;border-radius:8px;overflow:hidden;position:relative;height:76px}
+.vignettes img{height:76px;display:block}
+.vignettes span{position:absolute;top:3px;right:3px;background:#000a;color:#fff;border-radius:9px;width:18px;height:18px;font-size:12px;line-height:18px}
+.photo{border-top:1px solid var(--trait);padding:14px 0}
+.tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.tete button{padding:6px 10px;font-size:13px}
+.barre{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--trait);padding:12px 16px}
+.barre div{max-width:888px;margin:0 auto;display:flex;gap:10px;align-items:center}
+#total{flex:1;font-size:14px}
+#resultats{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.res{background:var(--fond);border-radius:12px;padding:10px;font-size:14px;overflow-wrap:anywhere}
+.res img{width:100%;border-radius:8px;display:block;margin-bottom:8px}
+.res a{color:var(--vert);font-weight:600}
+.erreur{color:#a3261b}
+</style>
+</head>
+<body>
+<main>
+<h1>Générateur d'images Aspen</h1>
+<section id="apercu" hidden>
+<h2 class="erreur">Cette page est ouverte dans un aperçu</h2>
+<p>Google n'est pas joignable depuis un aperçu. Télécharge le fichier sur ton PC, puis double-clique dessus pour l'ouvrir dans Chrome. L'adresse en haut doit commencer par « file:/// ».</p>
+</section>
+
+<section>
+<h2>Clé Google</h2>
+<p>À coller une seule fois. Elle est enregistrée dans ce navigateur, sur ce PC, et n'est envoyée qu'à Google.</p>
+<label>Clé API <input id="cle" type="password" autocomplete="off" spellcheck="false"></label>
+<button id="tester" style="margin-top:10px">Tester la clé (gratuit)</button>
+<p id="resTest" role="status" style="margin:10px 0 0"></p>
+</section>
+
+<section>
+<h2>Réglages</h2>
+<div class="grille" style="margin-top:10px">
+<label>Modèle <select id="modele"></select></label>
+<label>Format <select id="format"><option>2:3</option><option>3:2</option><option>4:5</option><option>1:1</option><option>9:16</option><option>16:9</option></select></label>
+<label>Taille <select id="taille"></select></label>
+<label>Versions par photo <select id="versions"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+</div>
+</section>
+
+<section>
+<h2>Commun à toutes les photos</h2>
+<p>Ajouté à chaque demande : le mannequin, l'ambiance, les règles à respecter.</p>
+<label>Consignes communes <textarea id="commun"></textarea></label>
+<div id="refsCommunes"></div>
+</section>
+
+<section>
+<h2>Photos à générer</h2>
+<div id="photos"></div>
+<button id="ajouter">Ajouter une photo</button>
+</section>
+
+<section id="blocResultats" hidden>
+<h2>Résultats</h2>
+<p>Chaque image est aussi enregistrée dans tes Téléchargements. Si Chrome demande l'autorisation d'en télécharger plusieurs, accepte.</p>
+<div id="resultats"></div>
+</section>
+</main>
+
+<div class="barre"><div>
+<span id="total" role="status"></span>
+<button id="stop" hidden>Arrêter</button>
+<button id="lancer" class="principal">Générer</button>
+</div></div>
+
+<script>
+const BASE = "https://generativelanguage.googleapis.com/v1beta/", URL_API = BASE+"interactions";
+// Prix Google en dollars par image, relevés en décembre 2026
+const MODELES = {
+  "gemini-nano-banana-3":   {nom:"Nano Banana 3",   prix:{"1K":.0336,"2K":.0504,"4K":.113}},
+  "gemini-nano-banana-2.1": {nom:"Nano Banana 2.1", prix:{"1K":.0336,"2K":.0504,"4K":.113}},
+  "gemini-3-pro-image":     {nom:"Nano Banana Pro", prix:{"1K":.134,"2K":.134,"4K":.24}}
+};
+const MAX_REFS = 14, EN_PARALLELE = 3;
+const REGLES = `Photo réaliste. Reproduire fidèlement le pantalon des photos de référence (ceinture, plis, poches, tissu, couleur).
+Pantalon très taille haute, la ceinture arrive au nombril, et bien mis en avant.
+Jambe ample : le pantalon est large, le tissu tombe.
+Décor sobre, sans cliché.
+Aucun texte, logo, signature ni légende sur l'image.`;
+
+const $ = id => document.getElementById(id);
+const lire = k => { try { return localStorage.getItem("aspen_"+k); } catch { return null; } };
+const garder = (k,v) => { try { localStorage.setItem("aspen_"+k, v); } catch {} };
+const el = (tag, props={}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+let photos = [], arret = null, bloquePar = "";
+const HORS_APERCU = location.protocol === "file:" || location.hostname.endsWith(".github.io");
+$("apercu").hidden = HORS_APERCU;
+document.addEventListener("securitypolicyviolation", e => { if (e.effectiveDirective.startsWith("connect")) bloquePar = "apercu"; });
+
+// Appel gratuit : liste les modèles, sert à vérifier la connexion et la clé
+async function diagnostic(cle) {
+  if (!cle) return {ok:false, msg:"Colle d'abord ta clé."};
+  if (/[^\x21-\x7e]/.test(cle)) return {ok:false, msg:"La clé contient un espace ou un caractère bizarre. Recopie-la depuis Google AI Studio."};
+  try {
+    const r = await fetch(BASE+"models?pageSize=1000",{headers:{"x-goog-api-key":cle}});
+    const brut = await r.text();
+    if (!r.ok) return {ok:false, msg:expliquer(r.status, detailErreur(brut))};
+    const rep = JSON.parse(brut);
+    const noms = (rep.models ?? []).map(m => m.name.replace("models/",""));
+    const dispo = Object.keys(MODELES).filter(m => noms.includes(m)).map(m => MODELES[m].nom);
+    return {ok:true, msg:"Connexion et clé OK. "+(dispo.length ? "Modèles disponibles : "+dispo.join(", ")+"." : "Mais aucun des modèles proposés n'apparaît pour cette clé.")};
+  } catch (e) {
+    return {ok:false, msg: bloquePar || !HORS_APERCU
+      ? "Cet aperçu bloque Google. Télécharge le fichier et ouvre-le dans Chrome sur ton PC."
+      : "Chrome n'arrive pas à joindre Google. Désactive ton bloqueur de pub ou VPN pour cette page, puis réessaie. Détail : "+e.message};
+  }
+}
+$("tester").onclick = async () => {
+  $("tester").disabled = true; $("resTest").className = ""; $("resTest").textContent = "Test en cours…";
+  const d = await diagnostic($("cle").value.trim());
+  $("resTest").className = d.ok ? "" : "erreur"; $("resTest").textContent = d.msg; $("tester").disabled = false;
+};
+
+for (const [id,m] of Object.entries(MODELES)) $("modele").append(el("option",{value:id,textContent:m.nom}));
+for (const t of ["1K","2K","4K"]) $("taille").append(el("option",{textContent:t}));
+$("taille").value = "2K";
+$("commun").value = lire("commun") ?? REGLES;
+$("cle").value = lire("cle") ?? "";
+$("cle").oninput = () => garder("cle", $("cle").value.trim());
+$("commun").oninput = () => garder("commun", $("commun").value);
+
+// Réduit la photo à 2048 px max pour que l'envoi reste léger
+async function preparer(fichier) {
+  const bmp = await createImageBitmap(fichier);
+  const k = Math.min(1, 2048/Math.max(bmp.width,bmp.height));
+  const c = el("canvas",{width:Math.round(bmp.width*k),height:Math.round(bmp.height*k)});
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height);
+  x.drawImage(bmp,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.92);
+}
+
+function zoneRefs(texte) {
+  const refs = [], vignettes = el("div",{className:"vignettes"}), msg = el("div",{className:"erreur"});
+  const input = el("input",{type:"file",accept:"image/*",multiple:true});
+  const zone = el("label",{className:"depot"}, texte, input);
+  const dessiner = () => vignettes.replaceChildren(...refs.map((r,i) => {
+    const b = el("button",{type:"button",title:"Retirer"}, el("img",{src:r,alt:"Référence "+(i+1)}), el("span",{textContent:"×"}));
+    b.onclick = () => { refs.splice(i,1); dessiner(); };
+    return b;
+  }));
+  const ajouter = async fichiers => {
+    msg.textContent = "";
+    for (const f of fichiers) {
+      try { refs.push(await preparer(f)); }
+      catch { msg.textContent = `« ${f.name} » n'est pas lisible ici. Utilise un JPG, PNG ou WebP.`; }
+    }
+    dessiner();
+  };
+  input.onchange = async () => { await ajouter([...input.files]); input.value = ""; };
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add("survol"); };
+  zone.ondragleave = () => zone.classList.remove("survol");
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove("survol"); ajouter([...e.dataTransfer.files]); };
+  return {refs, noeud: el("div",{}, zone, vignettes, msg)};
+}
+const communes = zoneRefs("Photos de référence communes : clique ou glisse-les ici");
+$("refsCommunes").append(communes.noeud);
+
+function ajouterPhoto() {
+  const zone = zoneRefs("Photos du pantalon ou de la tenue : clique ou glisse-les ici");
+  const texte = el("textarea",{placeholder:"Ex. : homme debout, mains dans les poches, pantalon Gurkha crème, lumière dure de fin de matinée"});
+  const titre = el("label"), suppr = el("button",{type:"button",textContent:"Supprimer"});
+  const noeud = el("div",{className:"photo"}, el("div",{className:"tete"}, titre, suppr), texte, zone.noeud);
+  const p = {texte, titre, refs:zone.refs, noeud};
+  suppr.onclick = () => { photos = photos.filter(q => q !== p); noeud.remove(); maj(); };
+  texte.oninput = maj;
+  photos.push(p); $("photos").append(noeud); maj();
+}
+$("ajouter").onclick = ajouterPhoto;
+
+const remplies = () => photos.filter(p => p.texte.value.trim());
+function maj() {
+  photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
+  if (arret) return;
+  const n = remplies().length * +$("versions").value;
+  const cout = n * MODELES[$("modele").value].prix[$("taille").value];
+  $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${cout.toFixed(2).replace(".",",")} $` : "Décris au moins une photo";
+  $("lancer").disabled = !n;
+}
+for (const id of ["modele","taille","versions"]) $(id).onchange = maj;
+
+function trouverImage(rep) {
+  for (const s of rep.steps ?? []) if (s.type === "model_output")
+    for (const c of s.content ?? []) if (c.type === "image" && c.data) return c;
+  for (const p of rep.candidates?.[0]?.content?.parts ?? []) {
+    const d = p.inlineData ?? p.inline_data;
+    if (d?.data && !p.thought) return {data:d.data, mime_type:d.mimeType ?? d.mime_type};
+  }
+  return rep.output_image?.data ? rep.output_image : null;
+}
+
+function expliquer(code, detail) {
+  if (/api key/i.test(detail) || code === 401) return "Clé refusée par Google. Vérifie que tu l'as copiée en entier.";
+  if (/location/i.test(detail)) return "Google refuse ta localisation. Coupe ton VPN si tu en as un. Google dit : "+detail;
+  if (code === 403) return "Accès refusé. Vérifie la clé et la facturation. Google dit : "+detail;
+  if (code === 404) return "Ce modèle n'est pas disponible avec ta clé. Essaie un autre modèle.";
+  if (code === 429) return "Limite atteinte. Vérifie que la facturation est activée, ou réessaie plus tard. Google dit : "+detail;
+  return `Erreur ${code}. Google dit : ${detail}`;
+}
+
+// Deux façons de demander la même image à Google : si l'une est refusée, on essaie l'autre
+const routes = c => [
+  {nom:"A", url:BASE+"models/"+c.model+":generateContent", corps:{
+    contents:[{role:"user",parts:c.input.map(i => i.type === "text" ? {text:i.text} : {inline_data:{mime_type:i.mime_type,data:i.data}})}],
+    generationConfig:{responseModalities:["TEXT","IMAGE"],imageConfig:{aspectRatio:c.response_format.aspect_ratio,imageSize:c.response_format.image_size}}}},
+  {nom:"B", url:URL_API, corps:c}
+];
+
+// Google n'a pas toujours la même forme d'erreur : à défaut de message, on montre la réponse brute
+function detailErreur(brut) {
+  try {
+    let r = JSON.parse(brut); if (Array.isArray(r)) r = r[0];
+    const e = r?.error ?? r, m = typeof e === "string" ? e : e?.message;
+    if (m) return m;
+  } catch {}
+  return brut.trim().slice(0,600) || "réponse vide";
+}
+
+async function appeler(corps, cle, signal) {
+  const refus = [];
+  for (const route of routes(corps)) {
+    for (let essai = 0;; essai++) {
+      let r, brut; const debut = Date.now();
+      try {
+        r = await fetch(route.url,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":cle},body:JSON.stringify(route.corps)});
+        brut = await r.text();
+      } catch (e) {
+        if (signal.aborted) throw new Error("Arrêtée. Si elle était déjà partie, Google peut la facturer.");
+        const d = await diagnostic(cle);
+        if (!d.ok) throw new Error(d.msg);
+        if (Date.now()-debut > 10000) throw new Error("La connexion à Google a été coupée pendant la génération. L'image a pu être facturée. Détail : "+e.message);
+        refus.push({code:0, detail:"bloquée par le navigateur", nom:route.nom}); break;
+      }
+      if (r.ok) {
+        let rep = {}; try { rep = JSON.parse(brut); } catch {}
+        const img = trouverImage(rep);
+        if (img) return img;
+        const motif = rep.promptFeedback?.blockReason ?? rep.candidates?.[0]?.finishReason ?? rep.status ?? "inconnu";
+        throw new Error("Google n'a pas renvoyé d'image, demande peut-être refusée. Reformule la description. Motif : "+motif);
+      }
+      const detail = detailErreur(brut);
+      if ((r.status === 429 || r.status === 503) && essai < 2 && !signal.aborted) { await pause(8000*(essai+1)); continue; }
+      if (![400,404].includes(r.status) || /api key|location|billing/i.test(detail)) throw new Error(expliquer(r.status, detail));
+      refus.push({code:r.status, detail, nom:route.nom}); break;
+    }
+  }
+  throw new Error("Google a refusé les deux formes de demande. "+refus.map(x => `${x.nom} (${x.code}) : ${x.detail}`).join(" | "));
+}
+
+$("lancer").onclick = async () => {
+  const cle = $("cle").value.trim();
+  if (!cle) { $("total").textContent = "Colle d'abord ta clé Google en haut."; $("cle").focus(); return; }
+  const modele = $("modele").value, taille = $("taille").value, format = $("format").value, commun = $("commun").value.trim();
+  const jour = new Date(), h = v => String(v).padStart(2,"0");
+  const lot = `${jour.getFullYear()}-${h(jour.getMonth()+1)}-${h(jour.getDate())}_${h(jour.getHours())}h${h(jour.getMinutes())}m${h(jour.getSeconds())}`;
+  const file = [];
+  for (const p of remplies()) {
+    const num = photos.indexOf(p)+1, refs = [...p.refs, ...communes.refs];
+    if (refs.length > MAX_REFS) { $("total").textContent = `Photo ${num} : ${refs.length} références, le maximum est ${MAX_REFS}.`; return; }
+    const input = [{type:"text",text:p.texte.value.trim()+(commun ? "\n\n"+commun : "")},
+      ...refs.map(d => ({type:"image",mime_type:"image/jpeg",data:d.split(",")[1]}))];
+    for (let v = 1; v <= +$("versions").value; v++)
+      file.push({nom:`aspen_${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`,
+        corps:{model:modele,input,store:false,response_format:{type:"image",aspect_ratio:format,image_size:taille}}});
+  }
+  arret = new AbortController();
+  $("lancer").disabled = true; $("stop").hidden = false; $("blocResultats").hidden = false;
+  const total = file.length; let finies = 0, ok = 0;
+  const etat = () => $("total").textContent = `${finies} sur ${total} terminée${finies>1?"s":""}`;
+  etat();
+  for (const t of [...file].reverse()) { t.carte = el("div",{className:"res",textContent:t.titre+" : en attente"}); $("resultats").prepend(t.carte); }
+  $("blocResultats").scrollIntoView({behavior:"smooth"});
+  const ouvrier = async () => {
+    for (let t; t = file.shift();) {
+      if (arret.signal.aborted) { t.carte.textContent = t.titre+" : annulée"; finies++; continue; }
+      t.carte.textContent = t.titre+" : en cours…";
+      try {
+        const img = await appeler(t.corps, cle, arret.signal), mime = img.mime_type || "image/png";
+        const octets = Uint8Array.from(atob(img.data), c => c.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([octets],{type:mime}));
+        const lien = el("a",{href:url,download:t.nom+(mime.includes("jpeg")?".jpg":mime.includes("webp")?".webp":".png"),textContent:"Télécharger à nouveau"});
+        t.carte.replaceChildren(el("img",{src:url,alt:t.titre}), t.titre, el("br"), lien);
+        lien.click(); ok++;
+      } catch (e) { t.carte.replaceChildren(el("span",{className:"erreur",textContent:t.titre+" : "+e.message})); }
+      finies++; etat();
+    }
+  };
+  await Promise.all(Array.from({length:EN_PARALLELE}, ouvrier));
+  arret = null; $("stop").hidden = true; maj();
+  $("total").textContent = `Terminé : ${ok} image${ok>1?"s":""} sur ${total}`;
+};
+$("stop").onclick = () => arret?.abort();
+ajouterPhoto();
+</script>
+</body>
+</html>
