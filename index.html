@@ -1171,7 +1171,7 @@ $("analyser").onclick = async () => {
     $("styles").replaceChildren(...styles.map(x => {
       const b = el("button",{type:"button",className:"principal",textContent:"Créer cette DA"});
       b.onclick = () => {
-        const d = {id:nouvelId(), nom:x.nom, images:$("garderInspis").checked ? x.images.slice(0,3).map(i => images[i-1]) : [], scenes:x.scenes, ambiance:(but ? "Intention : "+but+"\n" : "")+Object.entries(CHAMPS).filter(([k]) => x.champs[k]).map(([k,t]) => `${t} : ${x.champs[k]}`).join("\n")};
+        const d = {id:nouvelId(), nom:x.nom, images:$("garderInspis").checked ? x.images.slice(0,3).map(i => images[i-1]) : [], scenes:x.scenes, ambiance:Object.entries(CHAMPS).filter(([k]) => x.champs[k]).map(([k,t]) => `${t} : ${x.champs[k]}`).join("\n")};
         marque.das.push(d); afficherDas(d.id); sauver(); b.disabled = true; b.textContent = "DA créée";
         $("blocDa").open = true; remplir(); $("blocDa").scrollIntoView({behavior:"smooth"});
         noter("msgDa", `DA créée avec ${d.scenes.length} scènes, déjà remplies plus bas. Relis l'ambiance et corrige-la avant de générer.`);
