@@ -104,6 +104,15 @@ body:not([data-mode=serie]) .serie,body:not([data-mode=edito]) .edito,body:not([
 .teteGalerie{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
 .teteGalerie h2{margin-right:auto;font-size:18px}
 #resultats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+#teteDossier input{flex:1;min-width:150px;margin:0;font-weight:600}#teteDossier select{width:auto;margin:0}
+.dossier{display:block;background:none;padding:0;text-align:left;min-width:0;border-radius:14px}
+.dossier strong{display:block;margin:8px 2px 0;font-size:14px;overflow-wrap:anywhere}.dossier small{display:block;margin:0 2px;color:var(--gris);font-weight:400}
+.planche{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:3px;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#dfe0e4;box-shadow:var(--ombre)}
+.planche img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;min-height:0;display:block}.planche.n1{grid-template-columns:1fr}.planche.n3 img:first-child{grid-row:span 2}
+.jour{grid-column:1/-1;margin:6px 0 -4px;font-size:14px;color:var(--gris)}
+#chercher{margin:0;width:230px}
+.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--carte);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--ombre)}.bandeau span{margin-right:auto;font-weight:600}.bandeau[hidden],.retour[hidden]{display:none}
+.retour{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:14px;background:var(--encre);color:#fff;border-radius:12px;padding:10px 12px 10px 16px;box-shadow:0 8px 30px #1f202340}
 .res{font-size:13px;min-width:0}
 .res .cadre{position:relative;aspect-ratio:2/3;border-radius:14px;overflow:hidden;background:#dfe0e4;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:var(--ombre)}
 .res .cadre>button:not(.etoile){padding:0;border-radius:0;width:100%;height:100%;background:none}
@@ -133,6 +142,7 @@ dialog::backdrop{background:#1f202399}
 .vueImage .fleche{position:absolute;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;padding:0;background:#ffffffd9;font-size:20px}
 #avant{left:14px}#apres{right:14px}
 .vueCote{padding:20px;overflow-y:auto}
+.raccourcis{font-size:12.5px;color:var(--gris);margin:0 0 8px}@media (hover:none){.raccourcis{display:none}}
 .puce{font-size:12.5px;padding:6px 10px;border-radius:9px;background:var(--creux);font-weight:500;text-align:left}
 @media (max-width:1000px){
 html,body{height:auto}
@@ -140,6 +150,7 @@ html,body{height:auto}
 .onglets{margin:14px 14px 0}.onglets button{padding:9px 4px;font-size:14px}#allerPhotos:not([hidden]){display:inline-flex}.haut{padding:10px 14px}.haut{gap:8px}.haut h1{display:none}.haut label{font-size:0;gap:0;margin:0 auto 0 0}.haut select{width:150px;font-size:15px}.haut button{white-space:nowrap}
 .barre{position:sticky;bottom:0;z-index:2;padding:10px 14px}
 #resultats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.teteGalerie h2,#chercher{width:100%}.teteGalerie .filtres{flex:1}.filtres button{padding:9px 8px}
 #vue[open]{display:block;overflow-y:auto}.vueImage img{max-height:70vh}
 }
 </style>
@@ -205,6 +216,7 @@ html,body{height:auto}
 <section class="edito">
 <h2>2. La direction artistique</h2>
 <label class="champ">DA <select id="da"></select></label>
+<p id="scenesGardees" class="erreur" style="margin:10px 0 0" hidden>Tu avais modifié les photos plus bas : elles sont gardées. Pour prendre les scènes de cette DA, clique ci-dessous.</p>
 <div class="rang"><button id="remplir" class="petit">Remettre les scènes de la DA</button></div>
 </section>
 <details class="bloc edito" id="blocAnalyse">
@@ -264,6 +276,7 @@ html,body{height:auto}
 <label class="fichier bouton petit">Importer une fiche<input id="importer" type="file" accept=".json,application/json"></label>
 <button id="exporter" class="petit">Sauvegarder la fiche</button>
 </div>
+<p id="derniereSauvegarde" style="margin:10px 0 0"></p>
 <p id="msgMarque" role="status" style="margin:10px 0 0"></p>
 </section>
 <section class="fiche" id="fiche">
@@ -299,13 +312,19 @@ html,body{height:auto}
 <aside class="droite" id="blocResultats" aria-label="Galerie">
 <div class="teteGalerie">
 <h2>Galerie</h2>
-<div class="filtres" role="group" aria-label="Filtrer"><button id="filtreToutes" aria-pressed="true">Toutes</button><button id="filtreFavorites" aria-pressed="false">Favorites</button></div>
+<input id="chercher" type="search" aria-label="Chercher dans la galerie" placeholder="Chercher : bordeaux, Nocturne…">
+<div class="filtres" role="group" aria-label="Filtrer"><button id="filtreToutes" aria-pressed="true">Toutes</button><button id="filtreDossiers" aria-pressed="false">Dossiers</button><button id="filtreFavorites" aria-pressed="false">Favorites</button><button id="filtreRevoir" aria-pressed="false">À revoir</button></div>
+<button id="toutTelecharger" class="petit" hidden></button>
 <button id="menage" class="petit discret">Effacer les non favorites</button>
 </div>
+<div id="teteDossier" class="bandeau" hidden><button id="retourDossiers" class="petit">‹ Dossiers</button><input id="nomDossier" aria-label="Nom du dossier"><select id="genreDossier" aria-label="Type de photos"><option>Studio</option><option>Édito</option></select><button id="zipDossier" class="petit principal"></button></div>
+<div id="ratees" class="bandeau" hidden><span id="rateesTexte"></span><button id="rateesRelancer" class="petit principal">Tout relancer</button><button id="rateesRetirer" class="petit discret">Tout retirer</button></div>
 <div id="resultats"></div>
 <div class="vide" id="videGalerie">Tes photos apparaîtront ici. Elles restent dans ce navigateur, même si tu fermes la page.</div>
 </aside>
 </div>
+
+<div id="retour" class="retour" role="status" hidden><span id="retourTexte"></span><button id="retourAnnuler" class="petit">Annuler</button></div>
 
 <dialog id="blocCle" aria-label="Clé Google">
 <h2>Clé Google</h2>
@@ -327,8 +346,10 @@ html,body{height:auto}
 <div class="vueImage"><img id="vueImg" alt=""><button id="avant" class="fleche" aria-label="Photo précédente">‹</button><button id="apres" class="fleche" aria-label="Photo suivante">›</button></div>
 <div class="vueCote">
 <div class="tete"><h2 id="vueTitre"></h2><button id="fermerVue" class="petit">Fermer</button></div>
+<p class="raccourcis">Au clavier : flèches pour changer de photo, F pour la garder en favorite, Suppr pour l'effacer.</p>
 <p id="vueInfos"></p>
 <div class="rang" style="margin-top:0"><button id="vueFav" class="petit"></button><button id="vueTel" class="petit">Télécharger</button><button id="vueTelBrut" class="petit">Sans recadrage</button><button id="vueOriginal" class="petit">Voir l'original</button></div>
+<label class="champ">Dossier <input id="vueDossier" list="listeDossiers"></label><datalist id="listeDossiers"></datalist>
 <div id="vueSuite" class="rang"></div>
 <h3 style="margin-top:22px">Contrôle</h3>
 <p id="vueControle" style="margin-bottom:8px"></p>
@@ -352,7 +373,7 @@ const MODELES = {
   "gemini-nano-banana-2.1": {nom:"Nano Banana 2.1", prix:{"1K":.0336,"2K":.0504,"4K":.113}},
   "gemini-3-pro-image":     {nom:"Nano Banana Pro", prix:{"1K":.134,"2K":.134,"4K":.24}}
 };
-const MAX_REFS = 14, EN_PARALLELE = 3;
+const MAX_REFS = 14, EN_PARALLELE = 5, DELAI_MAX = 300000;
 const REGLES = "Photo réaliste.\nReproduire fidèlement les vêtements des photos de référence.\nAucun texte, logo, signature ni légende sur l'image.";
 const TYPES = {
   mannequins:{titre:"Mannequins", un:"Mannequin", consigne:"le mannequin. Garder exactement le même visage"},
@@ -432,10 +453,10 @@ const Stockage = (() => {
   const supprimer = (noms, id) => transaction(noms, "readwrite", t => { for (const n of noms) t.objectStore(n).delete(id); });
   return {
     ouvrir: () => new Promise((ok,ko) => {
-      const r = indexedDB.open("generateur-images",3);
+      const r = indexedDB.open("generateur-images",4);
       r.onupgradeneeded = () => {
         const a = r.result.objectStoreNames;
-        for (const nom of ["marques","images","travaux","fiches","jobs"]) if (!a.contains(nom)) r.result.createObjectStore(nom,{keyPath:"id"});
+        for (const nom of ["marques","images","travaux","fiches","jobs","minis"]) if (!a.contains(nom)) r.result.createObjectStore(nom,{keyPath:"id"});
         if (!a.contains("refs")) r.result.createObjectStore("refs");
       };
       r.onblocked = () => ko(new Error("ferme les autres onglets de cette page, puis recharge"));
@@ -450,7 +471,9 @@ const Stockage = (() => {
     supprimerFiche: id => supprimer(["fiches","marques"], id),
     lirePhotos: () => tout("images"),
     ecrirePhoto: x => transaction(["images"], "readwrite", t => t.objectStore("images").put(x)),
-    supprimerPhoto: id => supprimer(["images","jobs","travaux"], id),
+    supprimerPhoto: id => file.then(() => supprimer(["images","jobs","travaux","minis"], id)),
+    lireMinis: () => tout("minis"),
+    ecrireMini: (id, blob) => transaction(["minis"], "readwrite", t => t.objectStore("minis").put({id, blob})),
     async lireJob(id) { const x = await un("jobs", id); return x ? (await regarnir(x)).job : (await un("travaux", id))?.job ?? null; },
     ecrireJob: (id, job) => ecrire("jobs", {id, job}),
     // Retire les images que plus aucune fiche ni aucune photo ne cite
@@ -543,18 +566,23 @@ function zoneRefs(texte, refs = [], change = () => {}, max) {
   return {refs, ajouter, vider:() => { refs.length = 0; dessiner(); change(); }, noeud: el("div",{}, zone, vignettes, msg)};
 }
 // Suppression en deux clics, sans fenêtre de confirmation
-function deuxClics(bouton, action) {
-  const texte = bouton.textContent; let arme = null;
+function deuxClics(bouton, action, question = () => "Cliquer encore pour confirmer") {
+  let texte = "", arme = null;
   bouton.onclick = () => {
-    if (!arme) { bouton.textContent = "Cliquer encore pour confirmer"; arme = setTimeout(() => { arme = null; bouton.textContent = texte; }, 4000); return; }
+    if (!arme) { texte = bouton.textContent; bouton.textContent = question(); arme = setTimeout(() => { arme = null; bouton.textContent = texte; }, 4000); return; }
     clearTimeout(arme); arme = null; bouton.textContent = texte; action();
   };
   return bouton;
 }
 
 // ---------- Fiche de marque ----------
+// Les derniers réglages de chaque marque reviennent à l'ouverture. Versions, tenue et mains repartent à zéro : oubliées, elles coûteraient ou fausseraient une série
+let pret = false; const RETENUS = ["modele","format","taille","recadrage","mannequinSerie"];
+const lireReglages = () => { try { return JSON.parse(lire("reglages_"+M?.id)) ?? {}; } catch { return {}; } };
+function garderReglages() { if (pret && M) garder("reglages_"+M.id, JSON.stringify({...Object.fromEntries(RETENUS.map(id => [id, $(id).value])), da:$("da").value, vues:[...cochees]})); }
 const daCourante = () => M?.das.find(d => d.id === $("da").value) ?? null;
 function afficherMarques(choix) {
+  pret = false;
   $("marque").replaceChildren(...marques.map(m => el("option",{value:m.id,textContent:m.nom||"Sans nom"})));
   if (!marques.length) $("marque").append(el("option",{value:"",textContent:"Aucune marque"}));
   M = marques.find(m => m.id === choix) ?? marques[0] ?? null;
@@ -563,7 +591,14 @@ function afficherMarques(choix) {
   $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? ""; $("corrections").value = M?.corrections ?? ""; $("tenue").value = M?.tenue ?? ""; $("lumieres").value = M?.lumieres ?? "";
   $("fond").replaceChildren(...(M ? [zoneRefs("Fond de studio commun aux vues portées : clique ou glisse une photo ici", M.fond, sauver).noeud] : []));
   $("silhouette").replaceChildren(...(M ? [zoneRefs("Silhouette : clique ou glisse une photo en pied ici", M.silhouette, sauver).noeud] : []));
-  afficherListes(); afficherDas(); afficherGalerie(); photos.length = 0; $("photos").replaceChildren(); remplir(); viderSerie(); viderChoix(); recette = ""; majChoix(); afficherRecettes(); $("styles").replaceChildren(); majAnalyse();
+  const retenus = lireReglages(); afficherListes(); afficherDas(retenus.da === "" || M?.das.some(d => d.id === retenus.da) ? retenus.da : undefined); afficherGalerie(); photos.length = 0; $("photos").replaceChildren(); remplir(); viderSerie(); viderChoix(); recette = ""; majChoix(); afficherRecettes(); $("styles").replaceChildren(); majAnalyse();
+  if (Array.isArray(retenus.vues) && retenus.vues.some(v => M?.vues.some(y => y.id === v))) { cochees.clear(); retenus.vues.forEach(v => cochees.add(v)); afficherVues(); }
+  for (const id of RETENUS) if (typeof retenus[id] === "string" && [...$(id).options].some(o => o.value === retenus[id])) $(id).value = retenus[id];
+  pret = true; maj(); direSauvegarde();
+}
+function direSauvegarde() {
+  const t = +lire("sauve_"+M?.id), j = Math.floor((Date.now()-t)/864e5);
+  $("derniereSauvegarde").textContent = !M ? "" : !t ? "Cette fiche n'a pas encore été sauvegardée en fichier depuis cette page." : `Dernière sauvegarde en fichier : ${j < 1 ? "aujourd'hui" : j === 1 ? "hier" : `il y a ${j} jours`}.`;
 }
 function afficherListes() {
   $("listes").replaceChildren(...(M ? Object.entries(LISTES) : []).map(([type,T]) => {
@@ -618,7 +653,7 @@ function afficherDa() {
   noter("msgDa", d ? `${d.scenes.length} scène${d.scenes.length>1?"s":""} enregistrée${d.scenes.length>1?"s":""}.` : "Aucune DA choisie.");
 }
 $("marque").onchange = () => { afficherMarques($("marque").value); noter("msgMarque",""); };
-$("da").onchange = () => { afficherDa(); if (!photos.some(p => p.touche)) remplir(); };
+$("da").onchange = () => { afficherDa(); const touche = photos.some(p => p.touche); if (!touche) remplir(); $("scenesGardees").hidden = !touche; maj(); };
 $("nom").oninput = () => { M.nom = $("nom").value; $("marque").selectedOptions[0].textContent = M.nom||"Sans nom"; sauver(); };
 $("regles").oninput = () => { M.regles = $("regles").value; sauver(); };
 $("corrections").oninput = () => { M.corrections = $("corrections").value; sauver(); };
@@ -645,7 +680,7 @@ $("daScenes").onclick = () => {
 $("exporter").onclick = () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(M)],{type:"application/json"}));
   el("a",{href:url,download:`fiche-${slug(M.nom)||"marque"}.json`}).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-  noter("msgMarque","Fiche enregistrée dans tes Téléchargements.");
+  garder("sauve_"+M.id, Date.now()); direSauvegarde(); noter("msgMarque","Fiche enregistrée dans tes Téléchargements.");
 };
 $("importer").onchange = async () => {
   const f = $("importer").files[0]; $("importer").value = ""; if (!f) return;
@@ -965,7 +1000,7 @@ function remplir() {
   photos.length = 0; $("photos").replaceChildren();
   if (scenes.length) scenes.forEach(x => ajouterPhoto(x)); else ajouterPhoto();
 }
-$("remplir").onclick = remplir;
+$("remplir").onclick = () => { $("scenesGardees").hidden = true; remplir(); };
 const remplies = () => photos.filter(p => p.texte.value.trim());
 
 function composer(p, suite, a) {
@@ -1051,20 +1086,21 @@ const routes = j => {
   ];
 };
 async function appeler(j, cle, signal) {
-  const refus = [];
+  const refus = [], arretUtilisateur = signal;
   for (const route of routes(j)) {
     for (let essai = 0;; essai++) {
-      let r, brut; const debut = Date.now();
+      let r, brut; const debut = Date.now(), delai = new AbortController(), minuteur = setTimeout(() => delai.abort(), DELAI_MAX); signal = AbortSignal.any([arretUtilisateur, delai.signal]);
       try {
         r = await fetch(route.url,{method:"POST",signal,headers:entetes(cle),body:JSON.stringify(route.corps)});
         brut = await r.text();
       } catch (e) {
+        if (delai.signal.aborted && !arretUtilisateur.aborted) throw new Error("Google n'a pas répondu en 5 minutes. L'image a pu être facturée. Réessaie.");
         if (signal.aborted) throw new Error("Arrêtée. Si elle était déjà partie, Google peut la facturer.");
         const d = await diagnostic(cle);
         if (!d.ok) throw new Error(d.msg);
         if (Date.now()-debut > 10000) throw new Error("La connexion à Google a été coupée pendant la génération. L'image a pu être facturée. Détail : "+e.message);
         refus.push({code:0, detail:"bloquée par le navigateur", nom:route.nom}); break;
-      }
+      } finally { clearTimeout(minuteur); }
       if (r.ok) {
         let rep = {}; try { rep = JSON.parse(brut); } catch {}
         const img = trouverImage(rep);
@@ -1073,7 +1109,7 @@ async function appeler(j, cle, signal) {
         throw new Error("Google n'a pas renvoyé d'image, demande peut-être refusée. Reformule la description. Motif : "+motif);
       }
       const detail = detailErreur(brut);
-      if ((r.status === 429 || r.status === 503) && essai < 2 && !signal.aborted) { await pause(8000*(essai+1)); continue; }
+      if ([429,500,502,503,504].includes(r.status) && essai < 2 && !signal.aborted) { await pause((8000+Math.random()*3000)*(essai+1)); if (signal.aborted) throw new Error("Arrêtée avant l'envoi."); continue; }
       if (![400,404].includes(r.status) || /api key|location|billing/i.test(detail)) throw new Error(expliquer(r.status, detail));
       refus.push({code:r.status, detail, nom:route.nom}); break;
     }
@@ -1219,7 +1255,8 @@ async function controler(x, cle) {
   } catch (e) { dire({etat:"erreur", message:e.message}); }
   if (galerie.includes(x)) await enregistrer(x).catch(() => {});
 }
-const resumeControle = x => { const c = x.controle; if (!c) return ""; if (c.etat === "encours") return "Contrôle…"; if (c.etat === "erreur") return "Non contrôlée"; return c.points.length ? `${c.points.length} défaut${c.points.length>1?"s":""} à voir` : "Contrôle OK"; };
+const resumeControle = x => { const c = x.controle; if (!c) return ""; if (c.etat === "encours") return "Contrôle…"; if (c.etat === "erreur") return "Non contrôlée"; const g = c.points.filter(p => p.grave).length; return g ? "À revoir" : c.points.length ? `${c.points.length} détail${c.points.length>1?"s":""}` : "Contrôle OK"; };
+const aRevoir = x => x.etat === "erreur" || !!x.controle?.points?.some(p => p.grave);
 function montrerControle(x, garderTexte) {
   const c = x.controle, points = c?.points ?? [];
   noter("vueControle", !c ? "Pas encore contrôlée." : c.etat === "encours" ? "Contrôle en cours…" : c.etat === "erreur" ? "Le contrôle n'a pas marché. Détail : "+c.message
@@ -1233,9 +1270,50 @@ function montrerControle(x, garderTexte) {
 // ---------- Galerie : photos gardées dans le navigateur ----------
 // Une photo : {id, marque, lot, ordre, date, titre, da, nom, fav, parent, blob} dans "images",
 // et ses réglages {id, job} dans "travaux", lus seulement quand on la corrige.
-const galerie = []; let favorites = false, ouverte = null, original = false;
+const galerie = []; let filtre = "", dossier = null, ouverte = null, original = false;
 const quand = t => new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-const visibles = () => galerie.filter(x => x.marque === (M?.id ?? "") && (!favorites || x.fav)).sort((a,b) => b.lot-a.lot || a.ordre-b.ordre);
+// Un dossier = un produit + Studio ou Édito. Il se remplit seul ; le nom se corrige à la main
+const nomProduit = (modele, matiere) => [modele, (matiere ?? "").split(/[,.;]/)[0].trim()].filter(Boolean).join(" ") || "À classer";
+const cleDossier = x => plat(x.produit || "À classer")+"|"+(x.genre || "Studio"), nomDossier = x => `${x.produit || "À classer"} · ${x.genre || "Studio"}`;
+function dossiers() {
+  const d = new Map(); for (const x of deMarque()) if (x.etat === "fini" && trouvee(x)) { const c = cleDossier(x); d.has(c) ? d.get(c).push(x) : d.set(c,[x]); }
+  return [...d].sort(([,a],[,b]) => nomDossier(a[0]).localeCompare(nomDossier(b[0]),"fr"));
+}
+// Les photos d'avant les dossiers : le produit est relu dans le titre, sinon dans la commande
+async function classerAnciennes() {
+  let n = 0;
+  for (const x of [...galerie]) {
+    if (x.etat !== "fini" || x.produit) continue;
+    const t = x.titre.replace(/(, correction \d+)+$/,"").replace(/, version \d+$/,""), avec = t.match(/^(.+), (photo \d+|[^,]+)$/i);
+    if (avec) { x.produit = avec[1]; x.genre = /^photo \d+$/i.test(avec[2]) ? "Édito" : "Studio"; }
+    else if (!x.da) { x.produit = "Essais et poses"; x.genre = "Studio"; }
+    else {
+      const j = await Stockage.lireJob(x.id).catch(() => null), c = j?.brief ?? j?.texte ?? "", lu = m => c.match(m)?.[1];
+      x.produit = nomProduit(lu(/^(?:Vêtement|Construction) : ([^.\n]+)/m), lu(/^Tissu : ([^.\n]+)/m) ?? lu(/^(?:Couleur ou matière du vêtement|Tissu, couleur et matière du produit) : ([^\n]+)/m)); x.genre = "Édito";
+    }
+    if (galerie.includes(x)) { await enregistrer(x).catch(() => {}); n++; }
+  }
+  if (n && filtre === "dossiers") afficherGalerie();
+}
+function carteDossier(c, l) {
+  const tri = [...l].sort((a,b) => !!b.fav-!!a.fav || b.lot-a.lot || a.ordre-b.ordre), b = el("button",{type:"button",className:"dossier"},
+    el("span",{className:"planche n"+Math.min(4,tri.length)}, ...tri.slice(0,4).map(x => el("img",{src:adresseMini(x),alt:"",loading:"lazy",decoding:"async"}))),
+    el("strong",{textContent:l[0].produit || "À classer"}), el("small",{textContent:`${l[0].genre || "Studio"} · ${l.length} photo${l.length>1?"s":""}${l.some(x => x.fav) ? ` · ★ ${l.filter(x => x.fav).length}` : ""}`}));
+  b.onclick = () => { dossier = c; afficherGalerie(); $("blocResultats").scrollTo({top:0}); }; return b;
+}
+const plat = t => (t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const trouvee = x => { const q = plat($("chercher").value).split(/\s+/).filter(Boolean); if (!q.length) return true; const t = plat([x.titre,x.da,x.nom,x.produit,x.genre].join(" ")); return q.every(m => t.includes(m)); };
+const visibles = () => galerie.filter(x => x.marque === (M?.id ?? "") && (!filtre || (filtre === "fav" ? x.fav : filtre === "revoir" ? aRevoir(x) : !dossier || cleDossier(x) === dossier)) && trouvee(x)).sort((a,b) => b.lot-a.lot || a.ordre-b.ordre);
+// La galerie montre des miniatures : une photo 2K met 0,1 s à s'ouvrir, une miniature presque rien
+const adresseMini = x => x.mini ? x.urlMini ??= URL.createObjectURL(x.mini) : adresse(x);
+async function faireMini(x) {
+  const b = await createImageBitmap(x.blob), k = Math.min(1, 520/b.width), c = el("canvas",{width:Math.round(b.width*k),height:Math.round(b.height*k)}), t = c.getContext("2d");
+  t.imageSmoothingQuality = "high"; t.drawImage(b,0,0,c.width,c.height); b.close();
+  x.mini = await new Promise(ok => c.toBlob(ok,"image/webp",.85)); if (x.mini) await Stockage.ecrireMini(x.id, x.mini).catch(() => {});
+}
+async function miniaturesManquantes() {
+  for (const x of [...galerie]) { if (x.etat !== "fini" || x.mini || !galerie.includes(x)) continue; try { await faireMini(x); if (!galerie.includes(x)) { Stockage.supprimerPhoto(x.id).catch(() => {}); continue; } if (x.carte) dessinerCarte(x); } catch {} await pause(30); }
+}
 const adresse = x => x.url ??= URL.createObjectURL(x.blob);
 const fichier = x => x.nom+(x.blob.type.includes("jpeg") ? ".jpg" : x.blob.type.includes("webp") ? ".webp" : ".png");
 async function telecharger(x, brut) {
@@ -1245,47 +1323,113 @@ async function telecharger(x, brut) {
   const url = URL.createObjectURL(await new Promise(ok => c.toBlob(ok,"image/jpeg",.95)));
   el("a",{href:url,download:`${x.nom}_${l}x${h}.jpg`}).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-const enregistrer = x => { const {id,marque,lot,ordre,date,titre,da,nom,fav,parent,recadrage,blob} = x, controle = x.controle?.etat === "encours" ? null : x.controle ?? null; return Stockage.ecrirePhoto({id,marque,lot,ordre,date,titre,da,nom,fav,parent,recadrage,controle,blob}); };
+const enregistrer = x => { const {id,marque,lot,ordre,date,titre,da,nom,fav,parent,recadrage,produit,genre,blob} = x, controle = x.controle?.etat === "encours" ? null : x.controle ?? null; return Stockage.ecrirePhoto({id,marque,lot,ordre,date,titre,da,nom,fav,parent,recadrage,produit,genre,controle,blob}); };
 async function effacer(x) {
-  galerie.splice(galerie.indexOf(x),1); if (x.url) URL.revokeObjectURL(x.url);
-  if (x.etat === "fini") await Stockage.supprimerPhoto(x.id).catch(() => {});
+  const i = galerie.indexOf(x); if (i >= 0) galerie.splice(i,1);
+  for (const u of [x.url, x.urlMini]) if (u) URL.revokeObjectURL(u);
+  oublier(x); await Stockage.supprimerPhoto(x.id).catch(() => {});
 }
-function basculerFav(x) { x.fav = !x.fav; enregistrer(x).catch(() => {}); dessinerCarte(x); if (favorites) afficherGalerie(); }
+// L'effacement réel attend 12 secondes. Si la page est fermée avant, les photos sont toujours là
+let effacement = null;
+function finirEffacement() { const e = effacement; if (!e) return; effacement = null; clearTimeout(e.t); $("retour").hidden = true; e.liste.forEach(effacer); }
+function effacerAvecRetour(liste) {
+  finirEffacement(); if (!liste.length) return;
+  for (const x of liste) galerie.splice(galerie.indexOf(x),1);
+  effacement = {liste, t:setTimeout(finirEffacement, 12000)};
+  $("retourTexte").textContent = liste.length > 1 ? `${liste.length} photos effacées` : "Photo effacée"; ($("vue").open ? $("vue") : document.body).append($("retour")); $("retour").hidden = false; afficherGalerie();
+}
+function basculerFav(x) { x.fav = !x.fav; enregistrer(x).catch(() => {}); dessinerCarte(x); if (filtre === "fav") afficherGalerie(); else majGalerie(); }
 function dessinerCarte(x) {
   x.carte ??= el("div");
   x.carte.className = "res "+(x.etat === "encours" ? "encours" : "");
   const cadre = el("div",{className:"cadre"}), legende = el("div",{className:"legende",title:x.titre}, x.titre, el("small",{textContent:[x.da, x.etat === "fini" ? quand(x.date) : ""].filter(Boolean).join(" · ")}));
   x.carte.replaceChildren(cadre, legende);
   if (x.etat === "fini") {
-    const voir = el("button",{type:"button"}, el("img",{src:adresse(x),alt:x.titre,loading:"lazy"})); voir.setAttribute("aria-label","Agrandir "+x.titre); voir.onclick = () => ouvrirVue(x);
+    const voir = el("button",{type:"button"}, el("img",{src:adresseMini(x),alt:x.titre,loading:"lazy",decoding:"async"})); voir.setAttribute("aria-label","Agrandir "+x.titre); voir.onclick = () => ouvrirVue(x);
     const fav = el("button",{type:"button",className:"etoile",textContent:x.fav ? "★" : "☆"}); fav.setAttribute("aria-label","Favorite"); fav.setAttribute("aria-pressed",!!x.fav); fav.onclick = () => basculerFav(x);
     cadre.append(voir, fav);
-    const avis = resumeControle(x); if (avis) cadre.append(el("div",{className:"avis"+(x.controle.points?.length ? " alerte" : ""),textContent:avis}));
+    const avis = resumeControle(x); if (avis) cadre.append(el("div",{className:"avis"+(aRevoir(x) ? " alerte" : ""),textContent:avis}));
     if (x.job?.suite?.length && (!x.job.auto || x.retenue) && !x.job.lancee) x.carte.append(el("div",{className:"rang"}, boutonSuite(x)));
   } else cadre.append(el("div",{className:"texte"+(x.etat === "erreur" ? " erreur" : ""),textContent:{attente:"En attente",encours:"En cours…",annulee:"Annulée"}[x.etat] ?? x.message}));
   if (x.etat === "erreur" || x.etat === "annulee") {
     const re = el("button",{type:"button",className:"petit",textContent:"Réessayer"}), ok = el("button",{type:"button",className:"petit discret",textContent:"Retirer"});
-    re.onclick = () => { const cle = cleOuRien(); if (!cle) return; galerie.splice(galerie.indexOf(x),1); empiler([{...x.job, cle}]); };
+    re.onclick = () => relancer([x]);
     ok.onclick = () => { effacer(x); afficherGalerie(); };
     x.carte.append(el("div",{className:"rang"}, re, ok));
   }
 }
 function afficherGalerie() {
+  if (dossier && !deMarque().some(x => cleDossier(x) === dossier)) dossier = null;
   const v = visibles(); v.forEach(x => x.carte || dessinerCarte(x));
-  $("resultats").replaceChildren(...v.map(x => x.carte));
-  $("videGalerie").hidden = !!v.length; $("allerPhotos").hidden = !v.length;
-  $("videGalerie").textContent = favorites ? "Aucune favorite. Touche l'étoile d'une photo pour la garder ici." : "Tes photos apparaîtront ici. Elles restent dans ce navigateur, même si tu fermes la page.";
-  $("menage").disabled = !galerie.some(x => x.marque === M?.id && x.etat === "fini" && !x.fav);
+  const enDossiers = filtre === "dossiers" && !dossier; $("resultats").classList.toggle("dossiers", enDossiers);
+  let jour = ""; const noeuds = [], liste = enDossiers ? dossiers() : [];
+  if (enDossiers) { $("resultats").replaceChildren(...liste.map(([c,l]) => carteDossier(c,l))); $("allerPhotos").hidden = !galerie.length; $("videGalerie").hidden = !!liste.length; $("videGalerie").textContent = "Aucun dossier. Chaque produit photographié aura le sien."; return majGalerie(); }
+  for (const x of v) { const j = nomJour(x.lot); if (j !== jour) noeuds.push(el("h3",{className:"jour",textContent:jour = j})); noeuds.push(x.carte); }
+  $("resultats").replaceChildren(...noeuds);
+  const cherche = $("chercher").value.trim();
+  $("videGalerie").hidden = !!v.length; $("allerPhotos").hidden = !galerie.length;
+  $("videGalerie").textContent = cherche ? `Aucune photo pour « ${cherche} ».` : filtre === "fav" ? "Aucune favorite. Touche l'étoile d'une photo pour la garder ici." : filtre ? "Rien à revoir." : "Tes photos apparaîtront ici. Elles restent dans ce navigateur, même si tu fermes la page.";
+  majGalerie();
 }
-function filtrer(f) { favorites = f; $("filtreToutes").setAttribute("aria-pressed",!f); $("filtreFavorites").setAttribute("aria-pressed",f); afficherGalerie(); }
+function nomJour(t) {
+  const d = new Date(t), n = Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);
+  return n === 0 ? "Aujourd'hui" : n === 1 ? "Hier" : d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).replace(/^./, c => c.toUpperCase());
+}
+// Boutons et compteurs, sans redessiner les photos
+const deMarque = () => galerie.filter(x => x.marque === (M?.id ?? "")), ratees = () => deMarque().filter(x => x.etat === "erreur" || x.etat === "annulee"), nonFavorites = () => deMarque().filter(x => x.etat === "fini" && !x.fav);
+function majGalerie() {
+  $("teteDossier").hidden = !(filtre === "dossiers" && dossier);
+  if (dossier) { const l = deMarque().filter(x => x.etat === "fini" && cleDossier(x) === dossier), f = l.filter(x => x.fav).length, x = l[0]; if (x) { $("nomDossier").value = x.produit; $("genreDossier").value = x.genre || "Studio"; } $("zipDossier").textContent = f ? `Télécharger ${f > 1 ? `les ${f} favorites` : "la favorite"} (zip)` : `Télécharger les ${l.length} photos (zip)`; $("zipDossier").disabled = !l.length; }
+  const l = deMarque(), r = ratees(), fini = visibles().filter(x => x.etat === "fini"), nb = f => { const n = l.filter(f).length; return n ? ` (${n})` : ""; };
+  $("filtreFavorites").textContent = "Favorites"+nb(x => x.fav); $("filtreRevoir").textContent = "À revoir"+nb(aRevoir);
+  $("menage").disabled = !nonFavorites().length;
+  $("toutTelecharger").hidden = !(filtre === "fav" || $("chercher").value.trim()) || !fini.length; $("toutTelecharger").textContent = `Télécharger ces ${fini.length} photos`; if (fini.length === 1) $("toutTelecharger").textContent = "Télécharger cette photo";
+  $("ratees").hidden = r.length < 2; $("rateesTexte").textContent = `${r.length} photos non terminées`;
+}
+function filtrer(f) { filtre = f; dossier = null; for (const [id,v] of [["filtreToutes",""],["filtreDossiers","dossiers"],["filtreFavorites","fav"],["filtreRevoir","revoir"]]) $(id).setAttribute("aria-pressed", f === v); afficherGalerie(); }
+function toutMontrer() { $("chercher").value = ""; filtrer(""); }
 $("allerPhotos").onclick = () => $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
-$("filtreToutes").onclick = () => filtrer(false);
-$("filtreFavorites").onclick = () => filtrer(true);
-deuxClics($("menage"), async () => { for (const x of galerie.filter(x => x.marque === M?.id && x.etat === "fini" && !x.fav)) await effacer(x); afficherGalerie(); });
+$("filtreToutes").onclick = () => filtrer("");
+$("filtreFavorites").onclick = () => filtrer("fav");
+$("filtreDossiers").onclick = () => filtrer("dossiers");
+$("retourDossiers").onclick = () => { dossier = null; afficherGalerie(); };
+$("nomDossier").onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
+// Donner à un dossier le nom d'un autre réunit les deux
+$("nomDossier").onchange = $("genreDossier").onchange = () => {
+  const nom = $("nomDossier").value.trim(), genre = $("genreDossier").value; if (!nom || !dossier) return majGalerie();
+  const l = deMarque().filter(x => cleDossier(x) === dossier); for (const x of l) { x.produit = nom; x.genre = genre; if (x.etat === "fini") enregistrer(x).catch(() => {}); }
+  if (l[0]) dossier = cleDossier(l[0]); afficherGalerie();
+};
+// Un zip sans compression : les photos le sont déjà
+const TABLE_CRC = Uint32Array.from({length:256}, (_,n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n>>>1 : n>>>1; return n; });
+async function faireZip(fichiers) {
+  const morceaux = [], fiches = []; let pos = 0, enc = new TextEncoder();
+  for (const [nom,blob] of fichiers) {
+    const d = new Uint8Array(await blob.arrayBuffer()), n = enc.encode(nom); let crc = -1; for (let i = 0; i < d.length; i++) crc = TABLE_CRC[(crc ^ d[i]) & 255] ^ crc>>>8;
+    const t = new DataView(new ArrayBuffer(30)); t.setUint32(0,0x04034b50,true); t.setUint16(4,20,true); t.setUint16(6,0x800,true); t.setUint16(12,33,true); t.setUint32(14,~crc>>>0,true); t.setUint32(18,d.length,true); t.setUint32(22,d.length,true); t.setUint16(26,n.length,true);
+    const c = new Uint8Array(46); c.set([0x50,0x4b,1,2,20,0]); c.set(new Uint8Array(t.buffer,4,26),6); new DataView(c.buffer).setUint32(42,pos,true);
+    morceaux.push(t.buffer, n, blob); fiches.push(c, n); pos += 30+n.length+d.length;
+  }
+  const taille = fiches.reduce((s,x) => s+x.length,0), f = new DataView(new ArrayBuffer(22)); f.setUint32(0,0x06054b50,true); f.setUint16(8,fichiers.length,true); f.setUint16(10,fichiers.length,true); f.setUint32(12,taille,true); f.setUint32(16,pos,true);
+  return new Blob([...morceaux, ...fiches, f.buffer],{type:"application/zip"});
+}
+$("zipDossier").onclick = async () => {
+  const l = visibles().filter(x => x.etat === "fini"), f = l.filter(x => x.fav), choix = f.length ? f : l; if (!choix.length) return;
+  const nom = `${slug(choix[0].produit)}-${slug(choix[0].genre)}`; $("zipDossier").disabled = true;
+  const url = URL.createObjectURL(await faireZip(choix.map((x,i) => [`${nom}/${nom}-${String(i+1).padStart(2,"0")}.${fichier(x).split(".").pop()}`, x.blob])));
+  el("a",{href:url,download:nom+".zip"}).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); $("zipDossier").disabled = false;
+};
+$("filtreRevoir").onclick = () => filtrer("revoir");
+$("chercher").oninput = () => afficherGalerie();
+$("toutTelecharger").onclick = async () => { const l = visibles().filter(x => x.etat === "fini"); $("toutTelecharger").disabled = true; for (const x of l) { await telecharger(x).catch(() => {}); await pause(350); } $("toutTelecharger").disabled = false; };
+$("retourAnnuler").onclick = () => { const e = effacement; if (!e) return; clearTimeout(e.t); effacement = null; galerie.push(...e.liste); $("retour").hidden = true; afficherGalerie(); };
+$("rateesRetirer").onclick = () => { ratees().forEach(effacer); afficherGalerie(); };
+$("rateesRelancer").onclick = () => relancer(ratees());
+deuxClics($("menage"), () => effacerAvecRetour(nonFavorites()), () => { const n = nonFavorites().length; return `Confirmer : effacer ${n} photo${n>1?"s":""}`; });
 
 // ---------- Photo agrandie et corrections ----------
 const enDataUrl = blob => new Promise((ok,ko) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => ko(l.error); l.readAsDataURL(blob); });
-async function lireJob(x) { return x.job ??= await Stockage.lireJob(x.id).catch(() => null); }
+async function lireJob(x) { x.job ??= await Stockage.lireJob(x.id).catch(() => null); if (x.job) x.job.images ??= x.job.refs; return x.job; }
 function boutonSuite(x) {
   const j = x.job, compter = y => (y.suite ?? []).reduce((n,z) => n+1+compter(z), 0), nb = compter(j), b = el("button",{type:"button",className:"principal petit"});
   b.textContent = `${(j.auto && !x.retenue) || j.lancee ? "Refaire les autres d'après cette photo" : "Valider et lancer les autres"} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
@@ -1305,6 +1449,7 @@ async function ouvrirVue(x) {
   $("avant").disabled = i <= 0; $("apres").disabled = i < 0 || i >= v.length-1;
   $("avant").onclick = () => ouvrirVue(v[i-1]); $("apres").onclick = () => ouvrirVue(v[i+1]);
   $("vueOriginal").onclick = () => { original = !original; $("vueImg").src = adresse(original ? parent : x); $("vueOriginal").textContent = original ? "Voir la correction" : "Voir l'original"; };
+  $("vueDossier").value = x.produit || ""; $("listeDossiers").replaceChildren(...[...new Set(deMarque().map(y => y.produit).filter(Boolean))].map(n => el("option",{value:n})));
   montrerControle(x); $("vueTelBrut").hidden = !x.recadrage; $("vueTel").textContent = x.recadrage ? `Télécharger en ${x.recadrage}` : "Télécharger"; noter("vueMsg",""); $("vueSuite").replaceChildren(); $("vuePuces").replaceChildren(...(M?.corrections ?? "").split("\n").map(t => t.trim()).filter(Boolean).map(t => {
     const b = el("button",{type:"button",className:"puce",textContent:t}), q = $("vueQuoi");
     b.onclick = () => { q.value = q.value.trim() ? q.value.trim()+". "+t : t; }; return b;
@@ -1325,11 +1470,12 @@ $("vueCorriger").onclick = async () => {
   const x = ouverte, demande = $("vueQuoi").value.trim(); if (!demande) return $("vueQuoi").focus();
   const cle = cleOuRien(); if (!cle) return;
   const j = await lireJob(x), n = galerie.filter(y => y.parent === x.id).length+1;
-  empiler([{...j, cle, brief:j.brief ?? j.texte, demande:[j.demande, demande].filter(Boolean).join("\nPuis : "), auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
+  empiler([{...j, cle, marque:x.marque, produit:x.produit, genre:x.genre, brief:j.brief ?? j.texte, demande:[j.demande, demande].filter(Boolean).join("\nPuis : "), auto:false, lancee:false, parent:x.id, lot:Date.now(), ordre:0, suffixe:`${j.suffixe ?? ""}_c${n}`, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
     images:[await enDataUrl(x.blob), ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. La couleur, le motif et la matière du vêtement restent ceux de l'image 1, sauf demande contraire.\n\nÀ corriger, nettement et visiblement, et rien d'autre :\n"+demande+rolesDecales(j)+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
-  $("vue").close(); filtrer(false); $("blocResultats").scrollTo({top:0,behavior:"smooth"});
+  $("vue").close(); toutMontrer(); $("blocResultats").scrollTo({top:0,behavior:"smooth"});
 };
 $("vueFav").onclick = () => { basculerFav(ouverte); $("vueFav").textContent = ouverte.fav ? "★ Favorite" : "☆ Favorite"; };
+$("vueDossier").onchange = () => { const n = $("vueDossier").value.trim(); if (!n || !ouverte) return; ouverte.produit = n; enregistrer(ouverte).catch(() => {}); afficherGalerie(); };
 $("vueTel").onclick = () => telecharger(ouverte);
 $("vueTelBrut").onclick = () => telecharger(ouverte, true);
 $("vueControler").onclick = () => { const cle = cleOuRien(); if (cle) controler(ouverte, cle); };
@@ -1338,11 +1484,16 @@ $("vueGabarit").onclick = async () => {
   M.gabarits.push({id:nouvelId(), nom:"Pose "+n, note:"", images:[await preparer(x.blob)], vue:M.vues.some(v => v.porte && v.id === j?.vue) ? j.vue : M.vues.find(v => v.porte)?.id ?? "", mannequin:M.mannequins.some(m => m.id === j?.mannequin) ? j.mannequin : M.mannequins[0]?.id ?? ""});
   sauver(); afficherListes(); maj(); $("vueGabarit").disabled = true; noter("vueMsg",`Ajoutée comme « Pose ${n} ». Nom, vue et mannequin se changent dans « Fiche de la marque ».`);
 };
+$("vue").addEventListener("close", () => document.body.append($("retour")));
 $("fermerVue").onclick = () => $("vue").close();
-deuxClics($("vueSuppr"), async () => { await effacer(ouverte); $("vue").close(); afficherGalerie(); });
+// Après un effacement, on passe à la photo suivante : trier va plus vite
+$("vueSuppr").onclick = () => { const x = ouverte, v = visibles().filter(y => y.etat === "fini"), i = v.indexOf(x), suivante = v[i+1] ?? v[i-1]; effacerAvecRetour([x]); suivante ? ouvrirVue(suivante) : $("vue").close(); };
 for (const id of ["vue","blocCle","blocCommande"]) $(id).addEventListener("click", e => { if (e.target === $(id)) $(id).close(); });
-$("vue").addEventListener("keydown", e => {
-  if (e.target.tagName === "TEXTAREA") return;
+document.addEventListener("keydown", e => {
+  if (!$("vue").open) return;
+  if (["TEXTAREA","INPUT"].includes(e.target.tagName)) return;
+  if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) $("vueFav").click();
+  if (e.key === "Delete") $("vueSuppr").click();
   if (e.key === "ArrowLeft" && !$("avant").disabled) $("avant").click();
   if (e.key === "ArrowRight" && !$("apres").disabled) $("apres").click();
 });
@@ -1358,7 +1509,7 @@ function maj() {
   $("ligneGabarits").hidden = !M?.gabarits.length; $("ligneMains").hidden = !M?.gabarits.length || !$("gabaritsOui").checked; $("nbGabarits").textContent = `(${nbG} pose${nbG>1?"s":""} disponible${nbG>1?"s":""})`;
   noter("prixControle", `(environ ${dollars(prixControle())} par photo)`);
   $("lancer").disabled = !n; $("validerEdito").disabled = !$("chaine").checked;
-  $("resumeReglages").textContent = [MODELES[$("modele").value]?.nom, $("format").value, $("taille").value, $("versions").value+" version"+($("versions").value > 1 ? "s" : ""), `plafond ${dollars(plafond())}`].join(", ");
+  $("resumeReglages").textContent = [MODELES[$("modele").value]?.nom, $("format").value, $("taille").value, $("versions").value+" version"+($("versions").value > 1 ? "s" : ""), $("recadrage").value && "recadré en "+$("recadrage").value, `plafond ${dollars(plafond())}`].filter(Boolean).join(", "); garderReglages();
   if (!arret) $("total").textContent = n ? `${detailTotal(a,v)}${n} image${n>1?"s":""}, environ ${dollars(cout)}${cout > plafond() ? `. Au-dessus de ton plafond de ${dollars(plafond())}` : ""}`
     : mode === "marque" ? "Tout s'enregistre au fur et à mesure" : mode === "edito" ? "Décris au moins une photo" : a ? "Coche au moins une vue" : "Choisis au moins un modèle";
 }
@@ -1377,12 +1528,40 @@ function cleOuRien() {
   if (!cle) { noter("resTest","Colle d'abord ta clé Google.", true); if (!$("blocCle").open) $("blocCle").showModal(); $("cle").focus(); }
   return cle;
 }
+// Une photo lancée est notée avant de partir : si la page se ferme, elle revient à l'ouverture avec « Réessayer »
+const ONGLET = nouvelId(); navigator.locks?.request("studio-"+ONGLET, () => new Promise(() => {}));
+const lireSuivi = () => { try { return JSON.parse(lire("suivi")) ?? {}; } catch { return {}; } };
+function suivre(x) {
+  const {id,marque,lot,ordre,titre,da,recadrage,nom,parent,produit,genre} = x, s = lireSuivi(); s[id] = {id,marque,lot,ordre,titre,da,recadrage,nom,parent,produit,genre,onglet:ONGLET}; garder("suivi", JSON.stringify(s));
+  Stockage.ecrireJob(id, {...sansCle(x.job), ...(x.job.images === x.job.refs ? {} : {images:x.job.images})}).catch(() => {});
+}
+function oublier(x) { const s = lireSuivi(); if (s[x.id]) { delete s[x.id]; garder("suivi", JSON.stringify(s)); } }
+async function reprendre() {
+  const vivants = new Set(((await navigator.locks?.query())?.held ?? []).map(l => l.name));
+  for (const x of Object.values(lireSuivi())) {
+    if (vivants.has("studio-"+x.onglet)) continue;
+    if (galerie.some(y => y.id === x.id)) oublier(x); else galerie.push({...x, fav:false, etat:"erreur", message:"Interrompue : la page s'est fermée avant la fin. Si elle était déjà partie, Google peut l'avoir facturée."});
+  }
+}
+async function relancer(liste) {
+  const cle = cleOuRien(); if (!cle) return;
+  const jobs = []; for (const x of liste) { const j = await lireJob(x); if (j) jobs.push([x,{...j, cle}]); else { x.message = "Ses réglages n'ont pas été gardés. Relance-la depuis le formulaire."; dessinerCarte(x); } }
+  const compter = j => 1+(j.auto ? (j.suite ?? []).reduce((n,y) => n+compter(y),0) : 0);
+  if (!jobs.length || liste.length > 1 && depasse(jobs.reduce((n,[,j]) => n+compter(j),0), jobs[0][1].modele, jobs[0][1].taille)) return;
+  empiler(jobs.map(([,j]) => j)); jobs.forEach(([x]) => effacer(x)); afficherGalerie();
+}
+// Sur téléphone, l'écran reste allumé pendant la génération
+let eveil = null;
+async function garderEveil() { try { eveil = await navigator.wakeLock?.request("screen"); if (!arret) eveil?.release(); } catch {} }
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (arret) garderEveil(); else document.title = "Studio"; });
+addEventListener("beforeunload", e => { if (arret) e.preventDefault(); });
 function empiler(jobs) {
-  if (!arret) { arret = new AbortController(); stats = {total:0,finies:0,ok:0}; }
+  if (!arret) { stats = {total:0,finies:0,ok:0}; garderEveil(); }
+  if (!arret || arret.signal.aborted) arret = new AbortController();
   $("stop").hidden = false; stats.total += jobs.length;
   for (const j of jobs) {
-    const x = {id:nouvelId(), marque:M?.id ?? "", lot:j.lot, ordre:j.ordre, titre:j.titre, da:j.da ?? "", recadrage:j.recadrage ?? "", nom:j.nom, parent:j.parent ?? "", fav:false, etat:"attente", job:j};
-    dessinerCarte(x); galerie.push(x); file.push(x);
+    const x = {id:nouvelId(), marque:j.marque ?? M?.id ?? "", lot:j.lot, ordre:j.ordre, titre:j.titre, da:j.da ?? "", recadrage:j.recadrage ?? "", nom:j.nom, parent:j.parent ?? "", produit:j.produit, genre:j.genre, fav:false, etat:"attente", job:j};
+    j.marque = x.marque; dessinerCarte(x); galerie.push(x); file.push(x); suivre(x);
   }
   afficherGalerie(); etat();
   while (actifs < EN_PARALLELE && file.length) { actifs++; travailler(); }
@@ -1390,7 +1569,7 @@ function empiler(jobs) {
 // Les autres photos de la série partent avec la photo de référence jointe
 function lancerSuite(x, source, cle, refaire) {
   const j = x.job, lot = refaire ? Date.now() : x.lot;
-  empiler(j.suite.map(y => { const images = [...y.refs, source]; return {...y, cle, images, refs:images, lot, ordre:x.parent && !refaire ? y.ordre+x.ordre+1 : y.ordre, nom:y.nom+(j.suffixe ?? "")}; }));
+  empiler(j.suite.map(y => { const images = [...y.refs, source]; return {...y, cle, marque:x.marque, images, refs:images, lot, ordre:x.parent && !refaire ? y.ordre+x.ordre+1 : y.ordre, nom:y.nom+(j.suffixe ?? "")}; }));
 }
 function etat() {
   $("total").textContent = `${stats.finies} sur ${stats.total} terminée${stats.finies>1?"s":""}`;
@@ -1399,16 +1578,13 @@ function etat() {
 }
 async function travailler() {
   for (let x; x = file.shift();) {
-    if (arret.signal.aborted) { x.etat = "annulee"; dessinerCarte(x); }
-    else {
-      x.etat = "encours"; dessinerCarte(x);
-      try { await montrer(x, await appeler(x.job, x.job.cle, arret.signal)); stats.ok++; }
-      catch (e) { x.etat = "erreur"; x.message = e.message; dessinerCarte(x); }
-    }
+    x.etat = "encours"; dessinerCarte(x);
+    try { await montrer(x, await appeler(x.job, x.job.cle, arret.signal)); stats.ok++; }
+    catch (e) { x.etat = "erreur"; x.message = e.message; dessinerCarte(x); majGalerie(); }
     stats.finies++; etat();
   }
   if (--actifs === 0) {
-    arret = null; $("stop").hidden = true; $("avance").hidden = true; document.title = "Studio"; maj();
+    arret = null; eveil?.release().catch(() => {}); eveil = null; $("stop").hidden = true; $("avance").hidden = true; document.title = document.hidden ? "✓ Terminé, Studio" : "Studio"; maj();
     $("total").textContent = `Terminé : ${stats.ok} image${stats.ok>1?"s":""} sur ${stats.total}${galerie.some(x => x.retenue && !x.job?.lancee && x.marque === M?.id) ? ". Un défaut important est à voir avant de lancer la suite" : ""}`;
   }
 }
@@ -1419,7 +1595,8 @@ async function montrer(x, img) {
   const mime = /^image\/(png|jpeg|webp)$/.test(img.mime_type) ? img.mime_type : "image/png", cle = x.job.cle;
   x.blob = new Blob([Uint8Array.from(atob(img.data), c => c.charCodeAt(0))],{type:mime}); x.date = Date.now(); x.etat = "fini";
   if ($("autoTel").checked) telecharger(x).catch(() => {});
-  try { await enregistrer(x); await garderJob(x); }
+  await faireMini(x).catch(() => {});
+  try { await enregistrer(x); await garderJob(x); oublier(x); }
   catch (e) { telecharger(x, true); noter("msgMarque","La galerie n'a pas pu garder une photo, elle a été téléchargée. Efface des photos pour faire de la place. Détail : "+e.message, true); }
   dessinerCarte(x); afficherGalerie();
   const enchainer = x.job.suite?.length && x.job.auto, avis = $("controle").checked ? controler(x, cle) : null;
@@ -1449,7 +1626,7 @@ $("lancer").onclick = () => {
           nombre++;
           const g = gabaritSuivant(v), c = g ? composerGabarit(l, v, suite, g) : composerSerie(l, v, suite), nbRefs = c.images.length + (suite ? 1 : 0);
           if (nbRefs > MAX_REFS) return refuser(`${nom} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
-          const job = {...reglages, vue:v.id, mannequin:$("mannequinSerie").value, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
+          const job = {...reglages, produit:l.nom || "Produit", genre:"Studio", vue:v.id, mannequin:$("mannequinSerie").value, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
           (suite === "serie" ? tetes[n].suite : suite ? bases[n].suite : jobs).push(job);
           if (v === socle) { bases[n] = job; job.suite = []; job.auto = true; }
           else if (v.porte && suite !== "serie") { tetes[n] = job; job.suite = []; job.auto = !$("valider").checked; }
@@ -1463,7 +1640,7 @@ $("lancer").onclick = () => {
     if (nbRefs > MAX_REFS) return refuser(`Photo ${num} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
     for (let v = 1; v <= +$("versions").value; v++) {
       nombre++;
-      const job = {...reglages, nom:[lot, slug(a?.nom), choisis.length > 1 && "p"+(choisis.indexOf(a)+1), `photo${num}_v${v}`].filter(Boolean).join("_"), titre:`${a ? a.nom+", p" : "P"}hoto ${num}${+$("versions").value > 1 ? ", version "+v : ""}`, texte:c.texte, images:c.images, refs:c.images};
+      const job = {...reglages, produit:a?.nom || nomProduit(M?.produits.find(x => x.id === p.produits.value)?.nom, M?.tissus.find(x => x.id === p.tissus.value)?.nom || p.couleur.value), genre:"Édito", nom:[lot, slug(a?.nom), choisis.length > 1 && "p"+(choisis.indexOf(a)+1), `photo${num}_v${v}`].filter(Boolean).join("_"), titre:`${a ? a.nom+", p" : "P"}hoto ${num}${+$("versions").value > 1 ? ", version "+v : ""}`, texte:c.texte, images:c.images, refs:c.images};
       if (suite) tetes[v].suite.push(job);
       else { tetes[v] ??= job; if ($("chaine").checked) { job.suite = []; job.auto = !$("validerEdito").checked; } jobs.push(job); }
     }
@@ -1474,9 +1651,12 @@ $("lancer").onclick = () => {
   const depart = Date.now(); let ordre = 0;
   const tous = l => l.flatMap(j => [j, ...tous(j.suite ?? [])]);
   for (const x of tous(jobs)) { x.lot = depart; x.ordre = ordre++; x.da = mode === "edito" ? daCourante()?.nom ?? "" : ""; }
-  filtrer(false); empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
+  toutMontrer(); empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
 };
-$("stop").onclick = () => arret?.abort();
+$("stop").onclick = () => {
+  if (!arret) return; arret.abort();
+  for (const x of file.splice(0)) { x.etat = "annulee"; oublier(x); dessinerCarte(x); stats.finies++; } etat(); majGalerie();
+};
 $("tester").onclick = async () => {
   $("tester").disabled = true; noter("resTest","Test en cours…");
   const d = await diagnostic($("cle").value.trim());
@@ -1498,6 +1678,7 @@ $("ouvrirCommande").onclick = () => { noter("msgCommande",""); $("blocCommande")
 $("fermerCommande").onclick = () => $("blocCommande").close();
 $("fermerCle").onclick = () => $("blocCle").close();
 $("cle").oninput = () => garder("cle", $("cle").value.trim());
+const toutLire = async () => { const minis = new Map((await Stockage.lireMinis()).map(x => [x.id,x.blob])); return (await Stockage.lirePhotos()).map(x => ({...x, mini:minis.get(x.id), etat:"fini"})); };
 (async () => {
   try {
     await Stockage.ouvrir(); marques = (await Stockage.lireFiches()).map(completer);
@@ -1506,8 +1687,8 @@ $("cle").oninput = () => garder("cle", $("cle").value.trim());
   const voulu = lire("mode"); afficherMarques(lire("marque"));
   choisirMode(!marques.length ? "marque" : voulu === "edito" ? "edito" : "serie");
   if (!marques.length) noter("msgMarque","Commence ici : crée ta marque, ou importe une fiche.");
-  try { galerie.push(...(await Stockage.lirePhotos()).map(x => ({...x, etat:"fini"}))); } catch {}
-  afficherGalerie(); Stockage.menage().catch(() => {});
+  try { galerie.push(...await toutLire()); await reprendre(); } catch {}
+  afficherGalerie(); Stockage.menage().catch(() => {}); classerAnciennes().catch(() => {}).then(miniaturesManquantes);
   if (!$("cle").value) $("blocCle").showModal();
 })();
 </script>
