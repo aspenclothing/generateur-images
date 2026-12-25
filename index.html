@@ -4,77 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Générateur d'images Aspen</title>
+<title>Générateur d'images</title>
 <style>
 :root{--vert:#1f4a37;--texte:#1d1d1f;--gris:#6a6a70;--trait:#d9d9de;--fond:#f2f2f5}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif}
-main{max-width:920px;margin:0 auto;padding:28px 16px 120px}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 120px}
 h1{font-size:26px;margin:0 0 20px}
 h2{font-size:18px;margin:0 0 4px}
-section{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px}
+h3{font-size:16px;margin:20px 0 4px}
+section,details.bloc{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px}
+details.bloc>summary{font-size:18px;font-weight:700;cursor:pointer}
 p{margin:0 0 12px;color:var(--gris);font-size:14px}
 label{display:block;font-size:14px;font-weight:600}
-input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--trait);border-radius:10px;background:#fff;color:inherit;margin-top:4px}
+input,select,textarea{width:100%;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--trait);border-radius:10px;background:#fff;color:inherit;margin-top:4px}
 textarea{min-height:92px;resize:vertical}
-button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:11px 16px;background:#e6e6eb;color:var(--texte);cursor:pointer}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 15px;background:#e6e6eb;color:var(--texte);cursor:pointer}
 button.principal{background:var(--vert);color:#fff}
+button.petit{padding:6px 10px;font-size:13px;border-radius:9px}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid #7fb59c;outline-offset:2px}
-.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.depot{border:2px dashed var(--trait);border-radius:12px;padding:14px;text-align:center;color:var(--gris);font-size:14px;cursor:pointer;margin-top:10px;font-weight:400}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px}
+.rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.depot{position:relative;border:2px dashed var(--trait);border-radius:12px;padding:12px;text-align:center;color:var(--gris);font-size:14px;cursor:pointer;margin-top:10px;font-weight:400}
 .depot.survol{border-color:var(--vert);color:var(--vert)}
-.depot input{position:absolute;width:1px;height:1px;opacity:0;padding:0}
-.depot:focus-within{outline:3px solid #7fb59c}
-.vignettes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.depot input,.fichier input{position:absolute;width:1px;height:1px;opacity:0;padding:0}
+.depot:focus-within,.fichier:focus-within{outline:3px solid #7fb59c}
+.fichier{position:relative;display:inline-block;font-size:16px;border-radius:12px;padding:10px 15px;background:#e6e6eb;cursor:pointer}
+.vignettes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.vignettes:empty{display:none}
 .vignettes button{padding:0;border-radius:8px;overflow:hidden;position:relative;height:76px}
 .vignettes img{height:76px;display:block}
 .vignettes span{position:absolute;top:3px;right:3px;background:#000a;color:#fff;border-radius:9px;width:18px;height:18px;font-size:12px;line-height:18px}
-.photo{border-top:1px solid var(--trait);padding:14px 0}
-.tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
-.tete button{padding:6px 10px;font-size:13px}
+.carte{border-top:1px solid var(--trait);padding:14px 0}
+.tete{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
 .barre{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--trait);padding:12px 16px}
-.barre div{max-width:888px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.barre>div{max-width:968px;margin:0 auto;display:flex;gap:10px;align-items:center}
 #total{flex:1;font-size:14px}
-#resultats{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+#resultats{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 .res{background:var(--fond);border-radius:12px;padding:10px;font-size:14px;overflow-wrap:anywhere}
 .res img{width:100%;border-radius:8px;display:block;margin-bottom:8px}
 .res a{color:var(--vert);font-weight:600}
+.res textarea{min-height:64px;font-size:14px}
 .erreur{color:#a3261b}
 </style>
 </head>
 <body>
 <main>
-<h1>Générateur d'images Aspen</h1>
+<h1>Générateur d'images</h1>
+
 <section id="apercu" hidden>
 <h2 class="erreur">Cette page est ouverte dans un aperçu</h2>
-<p>Google n'est pas joignable depuis un aperçu. Télécharge le fichier sur ton PC, puis double-clique dessus pour l'ouvrir dans Chrome. L'adresse en haut doit commencer par « file:/// ».</p>
+<p>Google n'est pas joignable depuis un aperçu. Ouvre la page dans Chrome.</p>
 </section>
 
-<section>
-<h2>Clé Google</h2>
-<p>À coller une seule fois. Elle est enregistrée dans ce navigateur, sur ce PC, et n'est envoyée qu'à Google.</p>
+<details class="bloc" id="blocCle">
+<summary>Clé Google</summary>
+<p style="margin-top:8px">À coller une seule fois. Elle est enregistrée dans ce navigateur, sur ce PC, et n'est envoyée qu'à Google.</p>
 <label>Clé API <input id="cle" type="password" autocomplete="off" spellcheck="false"></label>
-<button id="tester" style="margin-top:10px">Tester la clé (gratuit)</button>
+<div class="rang"><button id="tester">Tester la clé (gratuit)</button></div>
 <p id="resTest" role="status" style="margin:10px 0 0"></p>
-</section>
+</details>
 
 <section>
-<h2>Réglages</h2>
-<div class="grille" style="margin-top:10px">
-<label>Modèle <select id="modele"></select></label>
-<label>Format <select id="format"><option>2:3</option><option>3:2</option><option>4:5</option><option>1:1</option><option>9:16</option><option>16:9</option></select></label>
-<label>Taille <select id="taille"></select></label>
-<label>Versions par photo <select id="versions"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+<h2>Marque et DA</h2>
+<p>Choisis la marque et la DA, puis remplis : une photo est préparée pour chaque scène.</p>
+<div class="grille">
+<label>Marque <select id="marque"></select></label>
+<label>DA <select id="da"></select></label>
 </div>
+<div class="rang">
+<button id="remplir" class="principal">Remplir les photos</button>
+<button id="nouvelleMarque">Nouvelle marque</button>
+<label class="fichier">Importer une fiche<input id="importer" type="file" accept=".json,application/json"></label>
+<button id="exporter">Sauvegarder la fiche</button>
+</div>
+<p id="msgMarque" role="status" style="margin:10px 0 0"></p>
 </section>
 
-<section>
-<h2>Commun à toutes les photos</h2>
-<p>Ajouté à chaque demande : le mannequin, l'ambiance, les règles à respecter.</p>
-<label>Consignes communes <textarea id="commun"></textarea></label>
-<div id="refsCommunes"></div>
-</section>
+<details class="bloc" id="fiche">
+<summary>Fiche de la marque</summary>
+<p style="margin-top:8px">Enregistrée au fur et à mesure dans ce navigateur, jamais en ligne. Sauvegarde-la en fichier de temps en temps : elle disparaît si tu vides les données de Chrome.</p>
+<label>Nom de la marque <input id="nom"></label>
+<label style="margin-top:12px">Règles à respecter sur toutes les photos <textarea id="regles"></textarea></label>
+<div id="listes"></div>
+<div class="rang"><button id="supprMarque" class="petit">Supprimer cette marque</button></div>
+</details>
+
+<details class="bloc" id="blocDa">
+<summary>DA choisie</summary>
+<p style="margin-top:8px">L'ambiance est commune à toutes les photos : décor, lumière, couleurs, grain.</p>
+<label>Nom de la DA <input id="daNom"></label>
+<label style="margin-top:12px">Ambiance <textarea id="daAmbiance" style="min-height:130px"></textarea></label>
+<div id="daImages"></div>
+<div class="rang">
+<button id="daScenes">Enregistrer les photos ci-dessous comme scènes</button>
+<button id="daNouvelle">Nouvelle DA</button>
+<button id="daSuppr" class="petit">Supprimer cette DA</button>
+</div>
+<p id="msgDa" role="status" style="margin:10px 0 0"></p>
+</details>
 
 <section>
 <h2>Photos à générer</h2>
@@ -82,9 +112,19 @@ button:disabled{opacity:.45;cursor:default}
 <button id="ajouter">Ajouter une photo</button>
 </section>
 
+<section>
+<h2>Réglages</h2>
+<div class="grille">
+<label>Modèle <select id="modele"></select></label>
+<label>Format <select id="format"><option>2:3</option><option>3:2</option><option>4:5</option><option>1:1</option><option>9:16</option><option>16:9</option></select></label>
+<label>Taille <select id="taille"></select></label>
+<label>Versions par photo <select id="versions"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+</div>
+</section>
+
 <section id="blocResultats" hidden>
 <h2>Résultats</h2>
-<p>Chaque image est aussi enregistrée dans tes Téléchargements. Si Chrome demande l'autorisation d'en télécharger plusieurs, accepte.</p>
+<p>Chaque image est aussi enregistrée dans tes Téléchargements. Pour corriger, écris ce qu'il faut changer sous la photo : le reste est gardé.</p>
 <div id="resultats"></div>
 </section>
 </main>
@@ -104,73 +144,75 @@ const MODELES = {
   "gemini-3-pro-image":     {nom:"Nano Banana Pro", prix:{"1K":.134,"2K":.134,"4K":.24}}
 };
 const MAX_REFS = 14, EN_PARALLELE = 3;
-const REGLES = `Photo réaliste. Reproduire fidèlement le pantalon des photos de référence (ceinture, plis, poches, tissu, couleur).
-Pantalon très taille haute, la ceinture arrive au nombril, et bien mis en avant.
-Jambe ample : le pantalon est large, le tissu tombe.
-Décor sobre, sans cliché.
-Aucun texte, logo, signature ni légende sur l'image.`;
+const REGLES = "Photo réaliste.\nReproduire fidèlement les vêtements des photos de référence.\nAucun texte, logo, signature ni légende sur l'image.";
+const TYPES = {
+  mannequins:{titre:"Mannequins", un:"Mannequin", consigne:"le mannequin. Garder exactement le même visage"},
+  produits:{titre:"Modèles de vêtements", un:"Vêtement", consigne:"le vêtement à reproduire. Copier sa construction et ses détails, pas sa couleur si un tissu est précisé"},
+  tissus:{titre:"Tissus", un:"Tissu", consigne:"le tissu. Copier la couleur, le motif et son échelle"}
+};
 
 const $ = id => document.getElementById(id);
 const lire = k => { try { return localStorage.getItem("aspen_"+k); } catch { return null; } };
 const garder = (k,v) => { try { localStorage.setItem("aspen_"+k, v); } catch {} };
 const el = (tag, props={}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
 const pause = ms => new Promise(r => setTimeout(r, ms));
+const nouvelId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const slug = t => (t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40);
+const dollars = v => v.toFixed(2).replace(".",",")+" $";
 
-let photos = [], arret = null, bloquePar = "";
-const HORS_APERCU = location.protocol === "file:" || location.hostname.endsWith(".github.io");
-$("apercu").hidden = HORS_APERCU;
-document.addEventListener("securitypolicyviolation", e => { if (e.effectiveDirective.startsWith("connect")) bloquePar = "apercu"; });
-
-// Appel gratuit : liste les modèles, sert à vérifier la connexion et la clé
-async function diagnostic(cle) {
-  if (!cle) return {ok:false, msg:"Colle d'abord ta clé."};
-  if (/[^\x21-\x7e]/.test(cle)) return {ok:false, msg:"La clé contient un espace ou un caractère bizarre. Recopie-la depuis Google AI Studio."};
-  try {
-    const r = await fetch(BASE+"models?pageSize=1000",{headers:{"x-goog-api-key":cle}});
-    const brut = await r.text();
-    if (!r.ok) return {ok:false, msg:expliquer(r.status, detailErreur(brut))};
-    const rep = JSON.parse(brut);
-    const noms = (rep.models ?? []).map(m => m.name.replace("models/",""));
-    const dispo = Object.keys(MODELES).filter(m => noms.includes(m)).map(m => MODELES[m].nom);
-    return {ok:true, msg:"Connexion et clé OK. "+(dispo.length ? "Modèles disponibles : "+dispo.join(", ")+"." : "Mais aucun des modèles proposés n'apparaît pour cette clé.")};
-  } catch (e) {
-    return {ok:false, msg: bloquePar || !HORS_APERCU
-      ? "Cet aperçu bloque Google. Télécharge le fichier et ouvre-le dans Chrome sur ton PC."
-      : "Chrome n'arrive pas à joindre Google. Désactive ton bloqueur de pub ou VPN pour cette page, puis réessaie. Détail : "+e.message};
-  }
+// ---------- Enregistrement des fiches dans le navigateur ----------
+let base = null;
+const ouvrirBase = () => new Promise((ok,ko) => {
+  const r = indexedDB.open("generateur-images",1);
+  r.onupgradeneeded = () => r.result.createObjectStore("marques",{keyPath:"id"});
+  r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+});
+const requete = (mode, f) => new Promise((ok,ko) => {
+  const t = base.transaction("marques",mode), r = f(t.objectStore("marques"));
+  t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => ko(t.error);
+});
+let marques = [], M = null, attente = null;
+const ecrire = m => base ? requete("readwrite", s => s.put(m)) : Promise.reject(new Error("stockage indisponible"));
+const noter = (id, texte, erreur) => { $(id).textContent = texte; $(id).className = erreur ? "erreur" : ""; };
+// La marque visée est retenue tout de suite, pour qu'un changement de marque ne perde rien
+function sauver() {
+  const m = M; if (!m) return;
+  if (attente && attente.m !== m) { clearTimeout(attente.t); ecrireOuDire(attente.m); }
+  if (attente) clearTimeout(attente.t);
+  attente = {m, t:setTimeout(() => { attente = null; ecrireOuDire(m); }, 400)};
 }
-$("tester").onclick = async () => {
-  $("tester").disabled = true; $("resTest").className = ""; $("resTest").textContent = "Test en cours…";
-  const d = await diagnostic($("cle").value.trim());
-  $("resTest").className = d.ok ? "" : "erreur"; $("resTest").textContent = d.msg; $("tester").disabled = false;
-};
+const ecrireOuDire = m => ecrire(m).catch(e => noter("msgMarque","La fiche n'a pas pu être enregistrée. Sauvegarde-la en fichier. Détail : "+e.message, true));
+addEventListener("pagehide", () => { if (attente) ecrire(attente.m).catch(() => {}); });
 
-for (const [id,m] of Object.entries(MODELES)) $("modele").append(el("option",{value:id,textContent:m.nom}));
-for (const t of ["1K","2K","4K"]) $("taille").append(el("option",{textContent:t}));
-$("taille").value = "2K";
-$("commun").value = lire("commun") ?? REGLES;
-$("cle").value = lire("cle") ?? "";
-$("cle").oninput = () => garder("cle", $("cle").value.trim());
-$("commun").oninput = () => garder("commun", $("commun").value);
+const ficheVide = nom => ({id:nouvelId(), nom, regles:REGLES, mannequins:[], produits:[], tissus:[], das:[]});
+// Un fichier importé vient de l'extérieur : on ne garde que les champs attendus
+function nettoyer(f) {
+  const t = v => typeof v === "string" ? v : "";
+  const imgs = v => (Array.isArray(v) ? v : []).filter(i => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i));
+  const liste = v => (Array.isArray(v) ? v : []).map(r => ({id:t(r.id)||nouvelId(), nom:t(r.nom), note:t(r.note), images:imgs(r.images)}));
+  if (!f || !t(f.nom)) throw new Error("ce n'est pas une fiche de marque");
+  return {id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
+    das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
+      scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))};
+}
 
+// ---------- Images de référence ----------
 // Réduit la photo à 2048 px max pour que l'envoi reste léger
 async function preparer(fichier) {
   const bmp = await createImageBitmap(fichier);
   const k = Math.min(1, 2048/Math.max(bmp.width,bmp.height));
   const c = el("canvas",{width:Math.round(bmp.width*k),height:Math.round(bmp.height*k)});
   const x = c.getContext("2d");
-  x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height);
-  x.drawImage(bmp,0,0,c.width,c.height);
+  x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(bmp,0,0,c.width,c.height);
   return c.toDataURL("image/jpeg",.92);
 }
-
-function zoneRefs(texte) {
-  const refs = [], vignettes = el("div",{className:"vignettes"}), msg = el("div",{className:"erreur"});
+function zoneRefs(texte, refs = [], change = () => {}) {
+  const vignettes = el("div",{className:"vignettes"}), msg = el("div",{className:"erreur"});
   const input = el("input",{type:"file",accept:"image/*",multiple:true});
   const zone = el("label",{className:"depot"}, texte, input);
   const dessiner = () => vignettes.replaceChildren(...refs.map((r,i) => {
     const b = el("button",{type:"button",title:"Retirer"}, el("img",{src:r,alt:"Référence "+(i+1)}), el("span",{textContent:"×"}));
-    b.onclick = () => { refs.splice(i,1); dessiner(); };
+    b.onclick = () => { refs.splice(i,1); dessiner(); change(); };
     return b;
   }));
   const ajouter = async fichiers => {
@@ -179,66 +221,150 @@ function zoneRefs(texte) {
       try { refs.push(await preparer(f)); }
       catch { msg.textContent = `« ${f.name} » n'est pas lisible ici. Utilise un JPG, PNG ou WebP.`; }
     }
-    dessiner();
+    dessiner(); change();
   };
   input.onchange = async () => { await ajouter([...input.files]); input.value = ""; };
   zone.ondragover = e => { e.preventDefault(); zone.classList.add("survol"); };
   zone.ondragleave = () => zone.classList.remove("survol");
   zone.ondrop = e => { e.preventDefault(); zone.classList.remove("survol"); ajouter([...e.dataTransfer.files]); };
+  dessiner();
   return {refs, noeud: el("div",{}, zone, vignettes, msg)};
 }
-const communes = zoneRefs("Photos de référence communes : clique ou glisse-les ici");
-$("refsCommunes").append(communes.noeud);
-
-function ajouterPhoto() {
-  const zone = zoneRefs("Photos du pantalon ou de la tenue : clique ou glisse-les ici");
-  const texte = el("textarea",{placeholder:"Ex. : homme debout, mains dans les poches, pantalon Gurkha crème, lumière dure de fin de matinée"});
-  const titre = el("label"), suppr = el("button",{type:"button",textContent:"Supprimer"});
-  const noeud = el("div",{className:"photo"}, el("div",{className:"tete"}, titre, suppr), texte, zone.noeud);
-  const p = {texte, titre, refs:zone.refs, noeud};
-  suppr.onclick = () => { photos = photos.filter(q => q !== p); noeud.remove(); maj(); };
-  texte.oninput = maj;
-  photos.push(p); $("photos").append(noeud); maj();
+// Suppression en deux clics, sans fenêtre de confirmation
+function deuxClics(bouton, action) {
+  const texte = bouton.textContent; let arme = null;
+  bouton.onclick = () => {
+    if (!arme) { bouton.textContent = "Cliquer encore pour confirmer"; arme = setTimeout(() => { arme = null; bouton.textContent = texte; }, 4000); return; }
+    clearTimeout(arme); arme = null; bouton.textContent = texte; action();
+  };
+  return bouton;
 }
-$("ajouter").onclick = ajouterPhoto;
 
+// ---------- Fiche de marque ----------
+const daCourante = () => M?.das.find(d => d.id === $("da").value) ?? null;
+function afficherMarques(choix) {
+  $("marque").replaceChildren(...marques.map(m => el("option",{value:m.id,textContent:m.nom||"Sans nom"})));
+  if (!marques.length) $("marque").append(el("option",{value:"",textContent:"Aucune marque"}));
+  M = marques.find(m => m.id === choix) ?? marques[0] ?? null;
+  if (M) { $("marque").value = M.id; garder("marque", M.id); }
+  for (const id of ["exporter","nom","regles","supprMarque","daNouvelle"]) $(id).disabled = !M;
+  $("nom").value = M?.nom ?? ""; $("regles").value = M?.regles ?? "";
+  afficherListes(); afficherDas(); photos.length = 0; $("photos").replaceChildren(); ajouterPhoto();
+}
+function afficherListes() {
+  $("listes").replaceChildren(...(M ? Object.entries(TYPES) : []).map(([type,T]) => {
+    const boite = el("div");
+    const carte = r => {
+      const nom = el("input",{value:r.nom,placeholder:"Nom"}), note = el("textarea",{value:r.note,placeholder:"Détails à respecter"});
+      nom.setAttribute("aria-label",T.un+" : nom"); note.setAttribute("aria-label",T.un+" : détails");
+      nom.oninput = () => { r.nom = nom.value; sauver(); majChoix(); };
+      note.oninput = () => { r.note = note.value; sauver(); };
+      const n = el("div",{className:"carte"}), suppr = deuxClics(el("button",{type:"button",className:"petit",textContent:"Supprimer"}), () => { M[type] = M[type].filter(x => x !== r); n.remove(); sauver(); majChoix(); });
+      n.append(el("div",{className:"tete"}, nom, suppr), note, zoneRefs("Photos : clique ou glisse-les ici", r.images, sauver).noeud);
+      return n;
+    };
+    boite.append(...M[type].map(carte));
+    const plus = el("button",{type:"button",className:"petit",textContent:"Ajouter : "+T.un.toLowerCase()});
+    plus.onclick = () => { const r = {id:nouvelId(),nom:"",note:"",images:[]}; M[type].push(r); boite.append(carte(r)); sauver(); majChoix(); };
+    return el("div",{}, el("h3",{textContent:T.titre}), boite, plus);
+  }));
+}
+function afficherDas(choix) {
+  $("da").replaceChildren(el("option",{value:"",textContent:"Sans DA"}), ...(M?.das ?? []).map(d => el("option",{value:d.id,textContent:d.nom||"Sans nom"})));
+  $("da").value = choix ?? M?.das[0]?.id ?? "";
+  afficherDa();
+}
+function afficherDa() {
+  const d = daCourante();
+  for (const id of ["daNom","daAmbiance","daScenes","daSuppr"]) $(id).disabled = !d;
+  $("remplir").disabled = !d?.scenes.length;
+  $("daNom").value = d?.nom ?? ""; $("daAmbiance").value = d?.ambiance ?? "";
+  $("daImages").replaceChildren(...(d ? [zoneRefs("Images d'ambiance : clique ou glisse-les ici", d.images, sauver).noeud] : []));
+  noter("msgDa", d ? `${d.scenes.length} scène${d.scenes.length>1?"s":""} enregistrée${d.scenes.length>1?"s":""}.` : "Aucune DA choisie.");
+}
+$("marque").onchange = () => { afficherMarques($("marque").value); noter("msgMarque",""); };
+$("da").onchange = afficherDa;
+$("nom").oninput = () => { M.nom = $("nom").value; $("marque").selectedOptions[0].textContent = M.nom||"Sans nom"; sauver(); };
+$("regles").oninput = () => { M.regles = $("regles").value; sauver(); };
+$("daNom").oninput = () => { const d = daCourante(); d.nom = $("daNom").value; $("da").selectedOptions[0].textContent = d.nom||"Sans nom"; sauver(); };
+$("daAmbiance").oninput = () => { daCourante().ambiance = $("daAmbiance").value; sauver(); };
+$("nouvelleMarque").onclick = () => {
+  const m = ficheVide("Nouvelle marque"); marques.push(m); afficherMarques(m.id); sauver();
+  $("fiche").open = true; $("nom").focus(); $("nom").select();
+};
+deuxClics($("supprMarque"), async () => {
+  const id = M.id; if (attente) { clearTimeout(attente.t); attente = null; }
+  try { await requete("readwrite", s => s.delete(id)); } catch (e) { return noter("msgMarque","Suppression impossible : "+e.message, true); }
+  marques = marques.filter(m => m.id !== id); afficherMarques(); noter("msgMarque","Marque supprimée.");
+});
+$("daNouvelle").onclick = () => { const d = {id:nouvelId(),nom:"Nouvelle DA",ambiance:"",images:[],scenes:[]}; M.das.push(d); afficherDas(d.id); sauver(); $("daNom").focus(); $("daNom").select(); };
+deuxClics($("daSuppr"), () => { const d = daCourante(); M.das = M.das.filter(x => x !== d); afficherDas(); sauver(); });
+$("daScenes").onclick = () => {
+  const s = remplies(); if (!s.length) return noter("msgDa","Décris d'abord au moins une photo plus bas.", true);
+  daCourante().scenes = s.map(p => ({texte:p.texte.value.trim(), couleur:p.couleur.value.trim(), mannequins:p.mannequins.value, produits:p.produits.value, tissus:p.tissus.value}));
+  sauver(); afficherDa();
+};
+$("exporter").onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(M)],{type:"application/json"}));
+  el("a",{href:url,download:`fiche-${slug(M.nom)||"marque"}.json`}).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+  noter("msgMarque","Fiche enregistrée dans tes Téléchargements.");
+};
+$("importer").onchange = async () => {
+  const f = $("importer").files[0]; $("importer").value = ""; if (!f) return;
+  try {
+    const m = nettoyer(JSON.parse(await f.text()));
+    // Une fiche déjà présente n'est jamais écrasée : l'importée arrive à côté
+    if (marques.some(x => x.id === m.id)) { m.id = nouvelId(); m.nom += " (importée)"; }
+    await ecrire(m); marques.push(m); afficherMarques(m.id); noter("msgMarque",`Fiche « ${m.nom} » importée.`);
+  } catch (e) { noter("msgMarque","Fiche illisible : "+e.message, true); }
+};
+
+// ---------- Photos à générer ----------
+const photos = [];
+function remplirChoix(select, type, valeur) {
+  select.replaceChildren(el("option",{value:"",textContent:"Aucun"}), ...(M?.[type] ?? []).map(r => el("option",{value:r.id,textContent:r.nom||"Sans nom"})));
+  select.value = valeur; if (select.selectedIndex < 0) select.value = "";
+}
+const majChoix = () => photos.forEach(p => Object.keys(TYPES).forEach(t => remplirChoix(p[t], t, p[t].value)));
+function ajouterPhoto(s = {}) {
+  const p = {titre:el("label"), texte:el("textarea",{value:s.texte??"",placeholder:"Ce qui se passe sur la photo : pose, tenue, cadrage"}), couleur:el("input",{value:s.couleur??"",placeholder:"Ex. : flanelle crème"})};
+  const grille = el("div",{className:"grille"});
+  for (const [t,T] of Object.entries(TYPES)) { p[t] = el("select"); remplirChoix(p[t], t, s[t]??""); grille.append(el("label",{}, T.un+" ", p[t])); }
+  grille.append(el("label",{}, "Couleur ou matière ", p.couleur));
+  const zone = zoneRefs("Autres références pour cette photo : clique ou glisse-les ici"); p.refs = zone.refs;
+  const suppr = el("button",{type:"button",className:"petit",textContent:"Supprimer"});
+  p.noeud = el("div",{className:"carte"}, el("div",{className:"tete"}, p.titre, suppr), p.texte, grille, zone.noeud);
+  suppr.onclick = () => { photos.splice(photos.indexOf(p),1); p.noeud.remove(); maj(); };
+  p.texte.oninput = maj; photos.push(p); $("photos").append(p.noeud); maj();
+}
+$("ajouter").onclick = () => ajouterPhoto();
+$("remplir").onclick = () => {
+  photos.length = 0; $("photos").replaceChildren(); daCourante().scenes.forEach(ajouterPhoto);
+  $("photos").scrollIntoView({behavior:"smooth",block:"center"});
+};
 const remplies = () => photos.filter(p => p.texte.value.trim());
-function maj() {
-  photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
-  if (arret) return;
-  const n = remplies().length * +$("versions").value;
-  const cout = n * MODELES[$("modele").value].prix[$("taille").value];
-  $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${cout.toFixed(2).replace(".",",")} $` : "Décris au moins une photo";
-  $("lancer").disabled = !n;
-}
-for (const id of ["modele","taille","versions"]) $(id).onchange = maj;
 
-function trouverImage(rep) {
-  for (const s of rep.steps ?? []) if (s.type === "model_output")
-    for (const c of s.content ?? []) if (c.type === "image" && c.data) return c;
-  for (const p of rep.candidates?.[0]?.content?.parts ?? []) {
-    const d = p.inlineData ?? p.inline_data;
-    if (d?.data && !p.thought) return {data:d.data, mime_type:d.mimeType ?? d.mime_type};
+function composer(p) {
+  const d = daCourante(), images = [], lignes = [], blocs = [p.texte.value.trim()];
+  for (const [t,T] of Object.entries(TYPES)) {
+    const r = M?.[t].find(x => x.id === p[t].value); if (!r) continue;
+    r.images.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ${T.consigne}.`); });
+    blocs.push(`${T.un} : ${r.nom}. ${r.note}`.trim());
   }
-  return rep.output_image?.data ? rep.output_image : null;
+  p.refs.forEach(i => { images.push(i); lignes.push(`Image ${images.length} : autre référence pour cette photo.`); });
+  (d?.images ?? []).forEach(i => { images.push(i); lignes.push(`Image ${images.length} : ambiance seulement (décor, lumière, couleurs, grain). Ne pas copier la pose ni les vêtements.`); });
+  if (p.couleur.value.trim()) blocs.push("Couleur ou matière du vêtement : "+p.couleur.value.trim()+".");
+  if (d?.ambiance) blocs.push("Direction artistique, identique sur toute la série :\n"+d.ambiance);
+  if (M?.regles) blocs.push("Règles :\n"+M.regles);
+  if (lignes.length) blocs.push("Rôle des images jointes :\n"+lignes.join("\n"));
+  return {texte:blocs.join("\n\n"), images};
 }
 
-function expliquer(code, detail) {
-  if (/api key/i.test(detail) || code === 401) return "Clé refusée par Google. Vérifie que tu l'as copiée en entier.";
-  if (/location/i.test(detail)) return "Google refuse ta localisation. Coupe ton VPN si tu en as un. Google dit : "+detail;
-  if (code === 403) return "Accès refusé. Vérifie la clé et la facturation. Google dit : "+detail;
-  if (code === 404) return "Ce modèle n'est pas disponible avec ta clé. Essaie un autre modèle.";
-  if (code === 429) return "Limite atteinte. Vérifie que la facturation est activée, ou réessaie plus tard. Google dit : "+detail;
-  return `Erreur ${code}. Google dit : ${detail}`;
-}
-
-// Deux façons de demander la même image à Google : si l'une est refusée, on essaie l'autre
-const routes = c => [
-  {nom:"A", url:BASE+"models/"+c.model+":generateContent", corps:{
-    contents:[{role:"user",parts:c.input.map(i => i.type === "text" ? {text:i.text} : {inline_data:{mime_type:i.mime_type,data:i.data}})}],
-    generationConfig:{responseModalities:["TEXT","IMAGE"],imageConfig:{aspectRatio:c.response_format.aspect_ratio,imageSize:c.response_format.image_size}}}},
-  {nom:"B", url:URL_API, corps:c}
-];
+// ---------- Appels à Google ----------
+let bloquePar = "";
+const HORS_APERCU = location.protocol === "file:" || location.hostname.endsWith(".github.io");
+$("apercu").hidden = HORS_APERCU;
+document.addEventListener("securitypolicyviolation", e => { if (e.effectiveDirective.startsWith("connect")) bloquePar = "apercu"; });
 
 // Google n'a pas toujours la même forme d'erreur : à défaut de message, on montre la réponse brute
 function detailErreur(brut) {
@@ -249,10 +375,52 @@ function detailErreur(brut) {
   } catch {}
   return brut.trim().slice(0,600) || "réponse vide";
 }
-
-async function appeler(corps, cle, signal) {
+function expliquer(code, detail) {
+  if (/api key/i.test(detail) || code === 401) return "Clé refusée par Google. Vérifie que tu l'as copiée en entier.";
+  if (/location/i.test(detail)) return "Google refuse ta localisation. Coupe ton VPN si tu en as un. Google dit : "+detail;
+  if (code === 403) return "Accès refusé. Vérifie la clé et la facturation. Google dit : "+detail;
+  if (code === 404) return "Ce modèle n'est pas disponible avec ta clé. Essaie un autre modèle.";
+  if (code === 429) return "Limite atteinte. Vérifie la facturation, ou réessaie plus tard. Google dit : "+detail;
+  return `Erreur ${code}. Google dit : ${detail}`;
+}
+// Appel gratuit : liste les modèles, sert à vérifier la connexion et la clé
+async function diagnostic(cle) {
+  if (!cle) return {ok:false, msg:"Colle d'abord ta clé."};
+  if (/[^\x21-\x7e]/.test(cle)) return {ok:false, msg:"La clé contient un espace ou un caractère bizarre. Recopie-la depuis Google AI Studio."};
+  try {
+    const r = await fetch(BASE+"models?pageSize=1000",{headers:{"x-goog-api-key":cle}}), brut = await r.text();
+    if (!r.ok) return {ok:false, msg:expliquer(r.status, detailErreur(brut))};
+    const noms = (JSON.parse(brut).models ?? []).map(m => m.name.replace("models/",""));
+    const dispo = Object.keys(MODELES).filter(m => noms.includes(m)).map(m => MODELES[m].nom);
+    return {ok:true, msg:"Connexion et clé OK. "+(dispo.length ? "Modèles disponibles : "+dispo.join(", ")+"." : "Mais aucun des modèles proposés n'apparaît pour cette clé.")};
+  } catch (e) {
+    return {ok:false, msg: bloquePar || !HORS_APERCU ? "Cet aperçu bloque Google. Ouvre la page dans Chrome."
+      : "Chrome n'arrive pas à joindre Google. Désactive ton bloqueur de pub ou VPN pour cette page, puis réessaie. Détail : "+e.message};
+  }
+}
+function trouverImage(rep) {
+  for (const s of rep.steps ?? []) if (s.type === "model_output")
+    for (const c of s.content ?? []) if (c.type === "image" && c.data) return c;
+  for (const p of rep.candidates?.[0]?.content?.parts ?? []) {
+    const d = p.inlineData ?? p.inline_data;
+    if (d?.data && !p.thought) return {data:d.data, mime_type:d.mimeType ?? d.mime_type};
+  }
+  return rep.output_image?.data ? rep.output_image : null;
+}
+// Deux façons de demander la même image à Google : si l'une est refusée, on essaie l'autre
+const routes = j => {
+  const imgs = j.images.map(u => ({mime:u.slice(5,u.indexOf(";")), data:u.slice(u.indexOf(",")+1)}));
+  return [
+    {nom:"A", url:BASE+"models/"+j.modele+":generateContent", corps:{
+      contents:[{role:"user",parts:[{text:j.texte}, ...imgs.map(i => ({inline_data:{mime_type:i.mime,data:i.data}}))]}],
+      generationConfig:{responseModalities:["TEXT","IMAGE"],imageConfig:{aspectRatio:j.format,imageSize:j.taille}}}},
+    {nom:"B", url:URL_API, corps:{model:j.modele,store:false,input:[{type:"text",text:j.texte}, ...imgs.map(i => ({type:"image",mime_type:i.mime,data:i.data}))],
+      response_format:{type:"image",aspect_ratio:j.format,image_size:j.taille}}}
+  ];
+};
+async function appeler(j, cle, signal) {
   const refus = [];
-  for (const route of routes(corps)) {
+  for (const route of routes(j)) {
     for (let essai = 0;; essai++) {
       let r, brut; const debut = Date.now();
       try {
@@ -281,50 +449,93 @@ async function appeler(corps, cle, signal) {
   throw new Error("Google a refusé les deux formes de demande. "+refus.map(x => `${x.nom} (${x.code}) : ${x.detail}`).join(" | "));
 }
 
-$("lancer").onclick = async () => {
+// ---------- File d'attente ----------
+const file = []; let actifs = 0, arret = null, stats = {total:0,finies:0,ok:0};
+const prix = (modele,taille) => MODELES[modele].prix[taille];
+function maj() {
+  photos.forEach((p,i) => { p.titre.textContent = "Photo "+(i+1); p.texte.setAttribute("aria-label","Description de la photo "+(i+1)); });
+  const n = remplies().length * +$("versions").value;
+  $("lancer").disabled = !n;
+  if (!arret) $("total").textContent = n ? `${n} image${n>1?"s":""}, environ ${dollars(n*prix($("modele").value,$("taille").value))}` : "Décris au moins une photo";
+}
+const refuser = t => { $("total").textContent = t; };
+function cleOuRien() {
   const cle = $("cle").value.trim();
-  if (!cle) { $("total").textContent = "Colle d'abord ta clé Google en haut."; $("cle").focus(); return; }
-  const modele = $("modele").value, taille = $("taille").value, format = $("format").value, commun = $("commun").value.trim();
-  const jour = new Date(), h = v => String(v).padStart(2,"0");
-  const lot = `${jour.getFullYear()}-${h(jour.getMonth()+1)}-${h(jour.getDate())}_${h(jour.getHours())}h${h(jour.getMinutes())}m${h(jour.getSeconds())}`;
-  const file = [];
-  for (const p of remplies()) {
-    const num = photos.indexOf(p)+1, refs = [...p.refs, ...communes.refs];
-    if (refs.length > MAX_REFS) { $("total").textContent = `Photo ${num} : ${refs.length} références, le maximum est ${MAX_REFS}.`; return; }
-    const input = [{type:"text",text:p.texte.value.trim()+(commun ? "\n\n"+commun : "")},
-      ...refs.map(d => ({type:"image",mime_type:"image/jpeg",data:d.split(",")[1]}))];
-    for (let v = 1; v <= +$("versions").value; v++)
-      file.push({nom:`aspen_${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`,
-        corps:{model:modele,input,store:false,response_format:{type:"image",aspect_ratio:format,image_size:taille}}});
-  }
-  arret = new AbortController();
-  $("lancer").disabled = true; $("stop").hidden = false; $("blocResultats").hidden = false;
-  const total = file.length; let finies = 0, ok = 0;
-  const etat = () => $("total").textContent = `${finies} sur ${total} terminée${finies>1?"s":""}`;
-  etat();
-  for (const t of [...file].reverse()) { t.carte = el("div",{className:"res",textContent:t.titre+" : en attente"}); $("resultats").prepend(t.carte); }
-  $("blocResultats").scrollIntoView({behavior:"smooth"});
-  const ouvrier = async () => {
-    for (let t; t = file.shift();) {
-      if (arret.signal.aborted) { t.carte.textContent = t.titre+" : annulée"; finies++; continue; }
-      t.carte.textContent = t.titre+" : en cours…";
-      try {
-        const img = await appeler(t.corps, cle, arret.signal), mime = img.mime_type || "image/png";
-        const octets = Uint8Array.from(atob(img.data), c => c.charCodeAt(0));
-        const url = URL.createObjectURL(new Blob([octets],{type:mime}));
-        const lien = el("a",{href:url,download:t.nom+(mime.includes("jpeg")?".jpg":mime.includes("webp")?".webp":".png"),textContent:"Télécharger à nouveau"});
-        t.carte.replaceChildren(el("img",{src:url,alt:t.titre}), t.titre, el("br"), lien);
-        lien.click(); ok++;
-      } catch (e) { t.carte.replaceChildren(el("span",{className:"erreur",textContent:t.titre+" : "+e.message})); }
-      finies++; etat();
+  if (!cle) { refuser("Colle d'abord ta clé Google en haut."); $("blocCle").open = true; $("cle").focus(); }
+  return cle;
+}
+function empiler(jobs) {
+  if (!arret) { arret = new AbortController(); stats = {total:0,finies:0,ok:0}; }
+  $("stop").hidden = false; $("blocResultats").hidden = false;
+  stats.total += jobs.length;
+  for (const j of [...jobs].reverse()) { j.carte = el("div",{className:"res",textContent:j.titre+" : en attente"}); if (j.apres) j.apres.before(j.carte); else $("resultats").prepend(j.carte); }
+  file.push(...jobs); etat();
+  while (actifs < EN_PARALLELE && file.length) { actifs++; travailler(); }
+}
+const etat = () => { $("total").textContent = `${stats.finies} sur ${stats.total} terminée${stats.finies>1?"s":""}`; };
+async function travailler() {
+  for (let j; j = file.shift();) {
+    if (arret.signal.aborted) j.carte.textContent = j.titre+" : annulée";
+    else {
+      j.carte.textContent = j.titre+" : en cours…";
+      try { montrer(j, await appeler(j, j.cle, arret.signal)); stats.ok++; }
+      catch (e) { j.carte.replaceChildren(el("span",{className:"erreur",textContent:j.titre+" : "+e.message})); }
     }
+    stats.finies++; etat();
+  }
+  if (--actifs === 0) { arret = null; $("stop").hidden = true; maj(); $("total").textContent = `Terminé : ${stats.ok} image${stats.ok>1?"s":""} sur ${stats.total}`; }
+}
+function montrer(j, img) {
+  const mime = img.mime_type || "image/png", octets = Uint8Array.from(atob(img.data), c => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([octets],{type:mime})), source = `data:${mime};base64,${img.data}`;
+  const lien = el("a",{href:url,download:j.nom+(mime.includes("jpeg")?".jpg":mime.includes("webp")?".webp":".png"),textContent:"Télécharger à nouveau"});
+  const quoi = el("textarea",{placeholder:"Ex. : jambe plus large, enlève le revers"}); quoi.setAttribute("aria-label","Correction pour "+j.titre);
+  const bouton = el("button",{type:"button",className:"petit",textContent:`Corriger (environ ${dollars(prix(j.modele,j.taille))})`});
+  let n = 0;
+  bouton.onclick = () => {
+    const demande = quoi.value.trim(); if (!demande) return quoi.focus();
+    const cle = cleOuRien(); if (!cle) return;
+    n++;
+    empiler([{...j, cle, apres:j.carte, titre:`${j.titre}, correction ${n}`, nom:`${j.nom}_c${n}`,
+      images:[source, ...j.refs].slice(0,MAX_REFS), texte:"L'image 1 est la photo à corriger. Garde strictement identiques le cadrage, le décor, la lumière, la pose, le visage et tout ce qui n'est pas cité. Les images suivantes sont les références d'origine, à respecter.\n\nÀ corriger, et rien d'autre :\n"+demande+(j.regles ? "\n\nRègles :\n"+j.regles : "")}]);
   };
-  await Promise.all(Array.from({length:EN_PARALLELE}, ouvrier));
-  arret = null; $("stop").hidden = true; maj();
-  $("total").textContent = `Terminé : ${ok} image${ok>1?"s":""} sur ${total}`;
+  j.carte.replaceChildren(el("img",{src:url,alt:j.titre}), j.titre, el("br"), lien, quoi, el("div",{className:"rang"}, bouton));
+  lien.click();
+}
+$("lancer").onclick = () => {
+  const cle = cleOuRien(); if (!cle) return;
+  const d = new Date(), h = v => String(v).padStart(2,"0");
+  const lot = [slug(M?.nom), slug(daCourante()?.nom), `${d.getFullYear()}-${h(d.getMonth()+1)}-${h(d.getDate())}_${h(d.getHours())}h${h(d.getMinutes())}m${h(d.getSeconds())}`].filter(Boolean).join("_");
+  const jobs = [];
+  for (const p of remplies()) {
+    const num = photos.indexOf(p)+1, c = composer(p);
+    if (c.images.length > MAX_REFS) return refuser(`Photo ${num} : ${c.images.length} références, le maximum est ${MAX_REFS}.`);
+    for (let v = 1; v <= +$("versions").value; v++)
+      jobs.push({cle, nom:`${lot}_photo${num}_v${v}`, titre:`Photo ${num}, version ${v}`, texte:c.texte, images:c.images, refs:c.images, regles:M?.regles ?? "", modele:$("modele").value, format:$("format").value, taille:$("taille").value});
+  }
+  empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth"});
 };
 $("stop").onclick = () => arret?.abort();
-ajouterPhoto();
+$("tester").onclick = async () => {
+  $("tester").disabled = true; noter("resTest","Test en cours…");
+  const d = await diagnostic($("cle").value.trim());
+  noter("resTest", d.msg, !d.ok); $("tester").disabled = false;
+};
+
+// ---------- Démarrage ----------
+for (const [id,m] of Object.entries(MODELES)) $("modele").append(el("option",{value:id,textContent:m.nom}));
+for (const t of ["1K","2K","4K"]) $("taille").append(el("option",{textContent:t}));
+$("taille").value = "2K";
+for (const id of ["modele","taille","versions"]) $(id).onchange = maj;
+$("cle").value = lire("cle") ?? ""; $("blocCle").open = !$("cle").value;
+$("cle").oninput = () => garder("cle", $("cle").value.trim());
+(async () => {
+  try {
+    base = await ouvrirBase(); marques = await requete("readonly", s => s.getAll());
+    navigator.storage?.persist?.();
+  } catch (e) { noter("msgMarque","Ce navigateur ne permet pas d'enregistrer les fiches. Sauvegarde-les en fichier. Détail : "+e.message, true); }
+  afficherMarques(lire("marque"));
+})();
 </script>
 </body>
 </html>
