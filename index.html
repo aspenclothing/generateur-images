@@ -189,7 +189,7 @@ html,body{height:auto}
 <p>Chaque vue cochée est générée pour chaque produit. La première vue portée sert de référence aux autres.</p>
 <div id="vues" class="coches"></div>
 <div class="grille"><label>Mannequin pour les vues portées <select id="mannequinSerie"></select></label></div>
-<label class="champ">Tenue (facultatif) <input id="tenueSerie" placeholder="Vide : la tenue de la fiche"></label>
+<label class="champ">Tenue (facultatif) <input id="tenueSerie" placeholder="Vide : une tenue de la fiche, différente à chaque produit"></label>
 <label class="coche champ" id="ligneGabarits"><input type="checkbox" id="gabaritsOui"><span>Partir des gabarits : taille et jambe exactes, pose différente à chaque produit <span id="nbGabarits"></span></span></label>
 <label class="coche champ"><input type="checkbox" id="valider">Valider la première photo portée avant de lancer les autres</label>
 </section>
@@ -266,7 +266,7 @@ html,body{height:auto}
 <div class="fiche" id="listes"></div>
 <section class="fiche">
 <h2>Vues portées</h2>
-<label class="champ">Tenue <textarea id="tenue" placeholder="Ex. : t-shirt blanc uni rentré, souliers noirs. La même sur toutes les photos."></textarea></label>
+<label class="champ">Tenues, une par ligne : elle change à chaque produit <textarea id="tenue" style="min-height:150px" placeholder="Ex. : chemise blanche rentrée, souliers noirs"></textarea></label>
 <div id="fond"></div>
 </section>
 <section class="fiche">
@@ -647,6 +647,11 @@ deuxClics($("supprRecette"), () => { M.recettes = M.recettes.filter(x => x.id !=
 $("mannequinSerie").onchange = $("tenueSerie").oninput = () => { quitterRecette(); maj(); };
 
 // ---------- Commande en un bloc ----------
+async function photoDuLien(u) {
+  let r; try { r = await fetch(u); } catch { throw new Error(`Ce site n'autorise pas la lecture directe : ${u}\nTélécharge la photo et dépose-la à la main.`); }
+  if (!r.ok) throw new Error(`Photo introuvable (${r.status}) : ${u}`);
+  try { return await preparer(await r.blob()); } catch { throw new Error(`Ce lien n'est pas une photo : ${u}`); }
+}
 const EXEMPLE = `recette : Fiche produit
 modeles : Gurkha, D-ring
 tissus : flanelle marine, laine froide grise`;
@@ -663,13 +668,14 @@ function lireCommande(texte) {
   for (const ligne of texte.split("\n")) {
     if (!ligne.trim()) continue;
     const m = ligne.match(/^\s*([\p{L} ]{2,20}?)\s*:\s*(.*)$/u), cle = m && slug(m[1]).replace(/s$/,""), v = m?.[2].trim();
-    const connue = ["recette","modele","tissu","produit","vue","mannequin","tenue","da","scene","format","taille","version","recadrage","moteur"].includes(cle);
+    const connue = ["recette","modele","tissu","produit","photo","vue","mannequin","tenue","da","scene","format","taille","version","recadrage","moteur"].includes(cle);
     if (!connue) { if (scene) { c.scenes[c.scenes.length-1] += " "+ligne.trim(); continue; } erreurs.push(`Ligne non comprise : « ${ligne.trim()} ».`); continue; }
     scene = cle === "scene"; if (!v) continue;
     if (cle === "recette") c.recette = nommer(M.recettes, v, "Recette");
     if (cle === "modele") c.modeles = liste(v).map(x => nommer(M.produits, x, "Modèle"));
     if (cle === "tissu") c.tissus = liste(v).map(x => ({mots:x, fiche:trouver(M.tissus, x)}));
-    if (cle === "produit") { const [a,...b] = v.split(","); const mots = b.join(",").trim(); c.produits.push({modele:nommer(M.produits, a.trim(), "Modèle"), mots, tissu:mots ? trouver(M.tissus, mots) : null}); }
+    if (cle === "produit") { const [a,...b] = v.split(","); const mots = b.join(",").trim(); c.produits.push({modele:nommer(M.produits, a.trim(), "Modèle"), mots, photos:[], tissu:mots ? trouver(M.tissus, mots) : null}); }
+    if (cle === "photo") { const p = c.produits[c.produits.length-1]; if (!p) erreurs.push("Une ligne « photo » doit suivre une ligne « produit »."); else if (!/^https:\/\/\S+$/.test(v)) erreurs.push(`Lien de photo non valide : « ${v} ».`); else p.photos.push(v); }
     if (cle === "vue") c.vues = liste(v).map(x => nommer(M.vues, x, "Vue"));
     if (cle === "mannequin") c.mannequin = nommer(M.mannequins, v, "Mannequin");
     if (cle === "tenue") c.tenue = v;
@@ -684,13 +690,16 @@ function lireCommande(texte) {
   return {c, erreurs};
 }
 $("exempleCommande").onclick = () => { if (!$("commande").value.trim()) $("commande").value = EXEMPLE; noter("msgCommande",
-  "Une ligne par réglage : recette, modeles, tissus, vues, mannequin, tenue, da, format, taille, versions, recadrage.\nUn produit précis : « produit : Gurkha, flanelle marine ». Une photo d'édito : « scene : … »."); };
-$("remplirCommande").onclick = () => {
+  "Une ligne par réglage : recette, modeles, tissus, vues, mannequin, tenue, da, format, taille, versions, recadrage.\nUn produit précis : « produit : Gurkha, flanelle marine », suivi si besoin de « photo : https://… ». Une photo d'édito : « scene : … »."); };
+$("remplirCommande").onclick = async () => {
   if (!M) return noter("msgCommande","Crée d'abord une marque.", true);
   if (!$("commande").value.trim()) return noter("msgCommande","Écris ou colle d'abord une commande.", true);
   const {c, erreurs} = lireCommande($("commande").value);
   // Une erreur : rien n'est rempli, pour ne pas lancer une commande incomplète
   if (erreurs.length) return noter("msgCommande", erreurs.join("\n"), true);
+  if (c.produits.some(p => p.photos.length)) noter("msgCommande","Je charge les photos…");
+  try { for (const p of c.produits) p.images = await Promise.all(p.photos.map(photoDuLien)); }
+  catch (e) { return noter("msgCommande", e.message, true); }
   viderSerie(); viderChoix();
   if (c.recette) appliquerRecette(c.recette);
   const edito = c.da || c.scenes.length ? true : c.vues || !c.recette ? false : c.recette.mode === "edito";
@@ -708,7 +717,7 @@ $("remplirCommande").onclick = () => {
   (c.modeles ?? []).forEach(m => choisisM.add(m.id));
   (c.tissus ?? []).forEach(t => t.fiche && choisisT.add(t.fiche.id));
   $("tissusMots").value = (c.tissus ?? []).filter(t => !t.fiche).map(t => t.mots).join(", ");
-  for (const p of c.produits) { ajouterLigne(); const l = lignes[lignes.length-1]; l.modele.value = p.modele.id; if (p.tissu) l.tissu.value = p.tissu.id; else l.detail.value = p.mots; }
+  for (const p of c.produits) { ajouterLigne("", p.images); const l = lignes[lignes.length-1]; l.modele.value = p.modele.id; if (p.tissu) l.tissu.value = p.tissu.id; else l.detail.value = p.mots; }
   if (c.produits.length) $("blocLot").open = true;
   for (const k of ["format","taille","versions","recadrage","modele"]) if (c[k] != null) $(k).value = c[k];
   if (c.vues || c.mannequin || c.tenue || c.da || c.format || c.taille || c.versions || c.recadrage != null || c.modele) quitterRecette();
@@ -785,6 +794,11 @@ function marge(format, recadrage) {
   const k = t => t.split(":")[0]/t.split(":")[1];
   return [`Cadrage : laisser de l'espace vide ${k(recadrage) > k(format) ? "en haut et en bas" : "à gauche et à droite"}, car la photo sera recadrée en ${recadrage}. Rien d'important près de ces bords.`];
 }
+// Une tenue par produit, la même sur toutes ses vues ; le tour reprend au lancement suivant
+function tenueSuivante() {
+  const forcee = $("tenueSerie").value.trim(), l = M.tenue.split("\n").map(t => t.trim()).filter(Boolean); if (forcee || !l.length) return forcee;
+  const cle = "tenue_"+M.id, n = +lire(cle) || 0; garder(cle, n+1); return l[n % l.length];
+}
 const gabaritsDe = v => $("gabaritsOui").checked && v.porte ? M.gabarits.filter(g => g.images.length && g.vue === v.id && (!g.mannequin || g.mannequin === $("mannequinSerie").value)) : [];
 // À chaque photo le gabarit suivant, et on reprend où on en était au lancement d'après
 function gabaritSuivant(v) {
@@ -792,20 +806,20 @@ function gabaritSuivant(v) {
   const cle = "tour_"+M.id+v.id, n = +lire(cle) || 0; garder(cle, n+1); return l[n % l.length];
 }
 function composerGabarit(a, v, suite, g) {
-  const images = [], roles = [], tenue = $("tenueSerie").value.trim() || M.tenue.trim();
+  const images = [], roles = [], tenue = a.tenue ?? "";
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   joindre(g.images.slice(0,1), "la photo de base à retoucher");
   const blocs = ["Retouche de l'image 1. Garder strictement identiques : la personne et son visage, sa pose, ses mains, le cadrage, ses proportions, la hauteur exacte du haut du pantalon sur le corps, la largeur et la longueur des jambes, le tombé et la direction de la lumière.",
-    "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas. Refaire le ceinturage en entier d'après la construction demandée, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, avec une ombre naturelle au sol.` : ""), ...marge($("format").value, $("recadrage").value)];
+    "Changer seulement :\n1. Le pantalon : le tissu, la couleur et le ceinturage décrits plus bas. Refaire le ceinturage en entier d'après la construction demandée, sans rien garder de celui de la photo de base. Le bord supérieur du pantalon reste à la même hauteur : si la construction prévoit du tissu au-dessus d'une ceinture en cuir, ce tissu va jusqu'à ce bord, et la ceinture et ses passants se placent plus bas, sur le pantalon."+(tenue ? "\n2. La tenue : "+tenue : "")+(M.fond.length ? `\n${tenue ? 3 : 2}. Le fond : celui de la photo de fond de studio, mur et sol, avec sa lumière et une ombre naturelle sous les pieds.` : ""), ...marge($("format").value, $("recadrage").value)];
   decrireArticle(a, joindre, blocs);
-  joindre(M.fond, "le fond de studio. Reprendre sa couleur et sa clarté. Ignorer le vêtement, son ourlet et le cadrage");
+  joindre(M.fond, "le studio. Reprendre exactement son mur, son sol, leur couleur, leur clarté et la lumière du soleil qui s'y pose. Ignorer toute personne, tout vêtement et le cadrage");
   if (suite) roles.push(`Image ${images.length+1} : ce même pantalon, photographié le même jour. Même tissu, même couleur, mêmes détails, même haut, mêmes souliers. Ne copier ni sa pose ni son cadrage.`);
   if (M.regles) blocs.push("Règles :\n"+M.regles);
   blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
   return {texte:blocs.join("\n\n"), images};
 }
 function composerSerie(a, v, suite) {
-  const images = [], roles = [], blocs = [v.note, ...marge($("format").value, $("recadrage").value)], tenue = $("tenueSerie").value.trim() || M.tenue.trim();
+  const images = [], roles = [], blocs = [v.note, ...marge($("format").value, $("recadrage").value)], tenue = a.tenue ?? "";
   const joindre = (liste, role) => liste.forEach(i => { images.push(i); roles.push(`Image ${images.length} : ${role}.`); });
   if (M.regles) blocs.push("Règles à respecter avant tout :\n"+M.regles);
   if (v.porte) joindre(M.silhouette, ROLE_SILHOUETTE);
@@ -1302,6 +1316,7 @@ $("lancer").onclick = () => {
       let nom = l.nom || "Produit"; const deja = noms.get(slug(nom)) ?? 0; noms.set(slug(nom), deja+1); if (deja) nom += " "+(deja+1);
       // Sans photo du produit, la première vue sans mannequin fixe le vêtement pour toutes les autres.
       // Puis la première vue portée fixe la personne, la tenue et le fond pour les autres vues portées.
+      l.tenue = tenueSuivante();
       const vues = vuesChoisies(), socle = l.refs.length ? null : vues.find(v => !v.porte) ?? null, bases = {}, tetes = {};
       for (const v of socle ? [socle, ...vues.filter(x => x !== socle)] : vues) {
         const suite = v.porte && tetes[1] ? "serie" : v !== socle && bases[1] ? "produit" : "";
