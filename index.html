@@ -343,14 +343,14 @@ const TYPES = {
 };
 
 const VUES = [
-  {id:"v-packshot", nom:"Packshot de face", porte:false, note:"Photo produit : le vêtement seul, sans mannequin, vu de face, entier et centré, en volume comme s'il était porté. Fond de studio gris très clair uni, lumière douce, ombre légère."},
   {id:"v-porte", nom:"Porté de face", porte:true, note:"Photo de boutique en ligne : le vêtement porté, vu de face, entier. Pose simple et détendue, tenue sobre qui laisse voir tout le vêtement. Fond de studio gris très clair uni, lumière douce."},
   {id:"v-detail", nom:"Gros plan", porte:true, note:"Gros plan sur le détail principal du vêtement porté : matière, coutures et finitions très nettes. Fond de studio gris très clair uni, lumière latérale douce."},
-  {id:"v-dos", nom:"Porté de dos", porte:true, note:"Le vêtement porté, vu de dos, entier. Reproduire le dos d'après les photos du produit. Fond de studio gris très clair uni, lumière douce."}
+  {id:"v-dos", nom:"Porté de dos", porte:true, note:"Le vêtement porté, vu de dos, entier. Reproduire le dos d'après les photos du produit. Fond de studio gris très clair uni, lumière douce."},
+  {id:"v-packshot", nom:"Packshot de face", porte:false, note:"Photo produit : le vêtement seul, sans mannequin, vu de face, entier et centré, en volume comme s'il était porté. Fond de studio gris très clair uni, lumière douce, ombre légère."}
 ];
 const CORRECTIONS = "Plus fidèle à la photo du produit\nCouleur plus proche de la référence\nPose plus naturelle\nLumière plus douce";
 const RECETTES = [
-  {id:"r-fiche", nom:"Fiche produit", mode:"serie", vues:["v-packshot","v-porte","v-detail","v-dos"], recadrage:""},
+  {id:"r-fiche", nom:"Fiche produit", mode:"serie", vues:["v-porte","v-detail","v-dos"], recadrage:""},
   {id:"r-insta", nom:"Post Insta", mode:"serie", vues:["v-porte","v-detail"], recadrage:"4:5"},
   {id:"r-story", nom:"Story", mode:"serie", vues:["v-porte"], recadrage:"9:16"},
   {id:"r-edito", nom:"Édito", mode:"edito", vues:[], recadrage:""}
@@ -399,6 +399,12 @@ const ficheVide = nom => completer({id:nouvelId(), nom, regles:REGLES, correctio
 // Les fiches créées avant les photos en série reçoivent les vues et corrections de départ
 function completer(m) {
   if (!Array.isArray(m.vues)) m.vues = VUES.map(v => ({...v,images:[]}));
+  // Une seule fois par fiche : le packshot passe en dernier et sort de la recette de départ
+  if (!m.packshotFin) {
+    m.vues = [...m.vues.filter(v => v.id !== "v-packshot"), ...m.vues.filter(v => v.id === "v-packshot")];
+    const x = m.recettes?.find(x => x.id === "r-fiche"); if (x) x.vues = x.vues.filter(v => v !== "v-packshot");
+    m.packshotFin = true;
+  }
   if (typeof m.corrections !== "string") m.corrections = CORRECTIONS;
   if (typeof m.tenue !== "string") m.tenue = "";
   if (!Array.isArray(m.fond)) m.fond = [];
@@ -415,6 +421,7 @@ function nettoyer(f) {
   if (Array.isArray(f.vues)) plus.vues = liste(f.vues).map((v,i) => ({...v, porte:f.vues[i].porte === true}));
   if (typeof f.corrections === "string") plus.corrections = f.corrections;
   if (Array.isArray(f.recettes)) plus.recettes = f.recettes.map(x => ({...Object.fromEntries(Object.keys(recetteVide).map(k => [k, t(x?.[k])])), id:t(x?.id)||nouvelId(), mode:x?.mode === "edito" ? "edito" : "serie", vues:(Array.isArray(x?.vues) ? x.vues : []).map(t)}));
+  if (f.packshotFin === true) plus.packshotFin = true;
   return completer({...plus, tenue:t(f.tenue), fond:imgs(f.fond), id:t(f.id)||nouvelId(), nom:t(f.nom), regles:t(f.regles), mannequins:liste(f.mannequins), produits:liste(f.produits), tissus:liste(f.tissus),
     das:(Array.isArray(f.das) ? f.das : []).map(d => ({id:t(d.id)||nouvelId(), nom:t(d.nom), ambiance:t(d.ambiance), images:imgs(d.images),
       scenes:(Array.isArray(d.scenes) ? d.scenes : []).map(s => ({texte:t(s.texte), couleur:t(s.couleur), mannequins:t(s.mannequins), produits:t(s.produits), tissus:t(s.tissus)}))}))});
@@ -698,7 +705,7 @@ $("remplirCommande").onclick = () => {
 };
 
 // ---------- Photos produits en série ----------
-const lignes = [], cochees = new Set(["v-packshot","v-porte"]);
+const lignes = [], cochees = new Set(["v-porte","v-detail","v-dos"]);
 let mode = "serie";
 function choisirMode(m) {
   mode = m; document.body.dataset.mode = m; garder("mode", m);
@@ -755,7 +762,7 @@ function decrireArticle(a, joindre, blocs) {
     // Sans tissu ni précision, les photos du modèle montrent aussi la bonne couleur
     const seul = !a.refs.length && !a.tissu && !a.couleur && !a.detail;
     blocs.push(`Construction : ${a.modele.nom}. ${a.modele.note}`);
-    joindre(a.modele.images, seul ? ROLE_PRODUIT : "la construction du modèle (ceinturage, plis, finitions). Ne pas copier sa couleur ni sa matière");
+    joindre(a.modele.images, seul ? ROLE_PRODUIT : "la construction du modèle (ceinturage, plis, boutons). Ne pas copier sa couleur ni sa matière");
   }
   if (a.tissu) { blocs.push(`Tissu : ${a.tissu.nom}. ${a.tissu.note}`); joindre(a.tissu.images, TYPES.tissus.consigne); }
   if (a.couleur) blocs.push(`Tissu, couleur et matière du produit : ${a.couleur}.`);
@@ -774,10 +781,11 @@ function composerSerie(a, v, suite) {
   if (qui) { blocs.push(`Mannequin : ${qui.nom}. ${qui.note}`); joindre(qui.images, TYPES.mannequins.consigne); }
   if (v.porte && tenue) blocs.push("Tenue, identique sur toutes les vues : "+tenue);
   if (v.porte && !suite) joindre(M.fond, "le fond de studio. Reprendre exactement sa couleur, sa lumière et son ombre au sol. Ignorer le vêtement et le cadrage");
-  joindre(v.images, "exemple de cadrage, de fond et de lumière seulement. Ne pas copier le vêtement");
+  joindre(v.images, "exemple de cadrage, de fond et de lumière seulement. Ne copier ni le vêtement, ni sa coupe, ni son ourlet ou son revers");
   if (M.regles) blocs.push("Règles :\n"+M.regles);
   // La photo de référence est jointe en dernier, au moment du lancement
-  if (suite) {
+  if (suite === "produit") roles.push(`Image ${images.length+1} : la photo de ce même vêtement, prise seule le même jour. C'est le vêtement exact à montrer : même coupe, même largeur de jambe du haut jusqu'à l'ourlet, même longueur, même ourlet, même couleur, même matière, mêmes détails. Ne pas copier son cadrage.`);
+  else if (suite) {
     roles.push(`Image ${images.length+1} : la photo de référence de cette série, prise pendant la même séance. Garder exactement la même personne, le même haut, les mêmes souliers, le même fond, la même lumière, et le même pantalon ou vêtement : même largeur, même longueur, même couleur, mêmes détails. Seuls l'angle et le cadrage changent.`);
   }
   blocs.push("Rôle des images jointes :\n"+roles.join("\n"));
@@ -1019,6 +1027,8 @@ ${j.brief ?? j.texte}
 """${j.demande ? `\n\nCorrection demandée ensuite, qui l'emporte sur la commande : ${j.demande}` : ""}
 
 Compare le résultat aux références et aux règles : construction du vêtement (ceinturage, boucles, boutons, passants, poches, plis, revers), largeur de jambe, hauteur de taille, couleur et motif, ce qui cache le produit, cohérence avec la photo de référence de la série s'il y en a une, anatomie, texte ou logo.
+- Vérifie les règles écrites une par une. Elles l'emportent sur les images : une image donnée pour la construction, le cadrage ou le fond ne dit rien de l'ourlet, du revers ni de la largeur de jambe.
+- Largeur de jambe : compare la largeur au genou et à l'ourlet. Si la jambe se resserre alors que la commande demande une coupe large ou droite, signale-le.
 - Signale seulement un défaut clairement visible. Dans le doute, ne le signale pas.
 - Ne signale pas ce que l'angle ou le cadrage demandé empêche de voir, ni ce que les références ne montrent pas.
 - 4 défauts au maximum, du plus gênant au moins gênant. Aucun défaut : liste vide.
@@ -1105,7 +1115,7 @@ deuxClics($("menage"), async () => { for (const x of galerie.filter(x => x.marqu
 const enDataUrl = blob => new Promise((ok,ko) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => ko(l.error); l.readAsDataURL(blob); });
 async function lireJob(x) { return x.job ??= (await requete("readonly", s => s.get(x.id), "travaux").catch(() => null))?.job ?? null; }
 function boutonSuite(x) {
-  const j = x.job, nb = j.suite.length, b = el("button",{type:"button",className:"principal petit"});
+  const j = x.job, compter = y => (y.suite ?? []).reduce((n,z) => n+1+compter(z), 0), nb = compter(j), b = el("button",{type:"button",className:"principal petit"});
   b.textContent = `${(j.auto && !x.retenue) || j.lancee ? "Refaire les autres d'après cette photo" : "Valider et lancer les autres"} (${nb} image${nb>1?"s":""}, environ ${dollars(nb*prix(j.modele,j.taille))})`;
   b.onclick = async () => {
     const cle = cleOuRien(); if (!cle || depasse(nb,j.modele,j.taille)) return;
@@ -1245,15 +1255,18 @@ $("lancer").onclick = () => {
     const date = lot.split("_").slice(-2).join("_"), noms = new Map();
     for (const l of choisis) {
       let nom = l.nom || "Produit"; const deja = noms.get(slug(nom)) ?? 0; noms.set(slug(nom), deja+1); if (deja) nom += " "+(deja+1);
-      const tetes = {};
-      for (const v of vuesChoisies()) {
-        const suite = v.porte && !!tetes[1], c = composerSerie(l, v, suite), nbRefs = c.images.length + (suite ? 1 : 0);
+      // Sans photo du produit, la première vue sans mannequin fixe le vêtement pour toutes les autres.
+      // Puis la première vue portée fixe la personne, la tenue et le fond pour les autres vues portées.
+      const vues = vuesChoisies(), socle = l.refs.length ? null : vues.find(v => !v.porte) ?? null, bases = {}, tetes = {};
+      for (const v of socle ? [socle, ...vues.filter(x => x !== socle)] : vues) {
+        const suite = v.porte && tetes[1] ? "serie" : v !== socle && bases[1] ? "produit" : "", c = composerSerie(l, v, suite), nbRefs = c.images.length + (suite ? 1 : 0);
         if (nbRefs > MAX_REFS) return refuser(`${nom} : ${nbRefs} références, le maximum est ${MAX_REFS}.`);
         for (let n = 1; n <= +$("versions").value; n++) {
           nombre++;
           const job = {...reglages, nom:[slug(M.nom),slug(nom),slug(v.nom),"v"+n,date].filter(Boolean).join("_"), titre:`${nom}, ${v.nom.toLowerCase()}${+$("versions").value > 1 ? ", version "+n : ""}`, texte:c.texte, images:c.images, refs:c.images};
-          if (suite) tetes[n].suite.push(job);
-          else { if (v.porte) { tetes[n] = job; job.suite = []; job.auto = !$("valider").checked; } jobs.push(job); }
+          (suite === "serie" ? tetes[n].suite : suite ? bases[n].suite : jobs).push(job);
+          if (v === socle) { bases[n] = job; job.suite = []; job.auto = true; }
+          else if (v.porte && suite !== "serie") { tetes[n] = job; job.suite = []; job.auto = !$("valider").checked; }
         }
       }
     }
@@ -1273,7 +1286,8 @@ $("lancer").onclick = () => {
   if (depasse(nombre, reglages.modele, reglages.taille)) return;
   // Même ordre dans la galerie que dans le formulaire, suites comprises
   const depart = Date.now(); let ordre = 0;
-  for (const j of jobs) for (const x of [j, ...(j.suite ?? [])]) { x.lot = depart; x.ordre = ordre++; x.da = mode === "edito" ? daCourante()?.nom ?? "" : ""; }
+  const tous = l => l.flatMap(j => [j, ...tous(j.suite ?? [])]);
+  for (const x of tous(jobs)) { x.lot = depart; x.ordre = ordre++; x.da = mode === "edito" ? daCourante()?.nom ?? "" : ""; }
   filtrer(false); empiler(jobs); $("blocResultats").scrollIntoView({behavior:"smooth",block:"start"});
 };
 $("stop").onclick = () => arret?.abort();
